@@ -13,7 +13,9 @@ This document enables AI coding agents to be immediately productive in the `what
 - Do not create summary Markdown files unless it is explicitly asked for.
 - Local terminal uses ZSH and not BASH.
 - In case you need a temporary directory create one in project root instead of using /tmp directory.
-- Never commit to git.
+- Use Conventional Commits for git commits.
+- Never commit to git unless you are explicitly asked to.
+- Never delete untracked local files which were not created by the agent.
 
 ### Project Overview
 - **Git**: monorepository.
@@ -23,45 +25,6 @@ This document enables AI coding agents to be immediately productive in the `what
 - **Interfaces**: CLI, REST API v2, and independent Frontend SPA
 - **Persistence**: Relational database via SQLAlchemy 2.0 (default SQLite, configurable via `WHATSTHEDAMAGE_DATABASE_URI`), schema managed by Alembic migrations in `migrations/`
 - **Authentication**: User accounts with Argon2 password hashing, DB-backed sessions, CSRF protection, and rate limiting; all transaction data is scoped to the authenticated user
-
-## Project Structure
-
-```
-whatsthedamage/
-├── config/                  # Configuration files
-├── frontend/                # Vue 3 SPA Frontend (independent of backend)
-│   ├── src/                 # Frontend sources (TypeScript/Vue)
-│   │   ├── components/      # Reusable Vue components (auth, charts, data, layout)
-│   │   ├── composables/     # Vue 3 composable functions
-│   │   ├── config/          # Frontend configuration (auth, highlight)
-│   │   ├── directives/      # Vue directives (popover)
-│   │   ├── locales/         # gettext translation catalogs (.po/.mo)
-│   │   ├── pages/           # Page-level components (routes)
-│   │   ├── stores/          # Pinia state management
-│   │   ├── router/          # Vue Router configuration (with auth guards)
-│   │   ├── js/              # Utility functions and API client
-│   │   └── types/           # TypeScript type definitions
-│   ├── public/              # Static content
-│   ├── dist/                # Production build output
-│   ├── package.json
-│   ├── vite.config.js
-│   └── tsconfig.json
-├── migrations/              # Alembic database migrations
-├── scripts/                 # Build/utility scripts (string extraction)
-├── src/whatsthedamage/
-│   ├── api/                 # REST API endpoints (v2 + auth blueprint, auth decorators)
-│   ├── config/              # Configuration classes (app, auth, database, ML, CSV profiles)
-│   ├── controllers/         # Request handling
-│   │   └── frontend_routes.py # Frontend SPA catch-all routes
-│   ├── models/              # Data models: api (Pydantic contracts), database (SQLAlchemy entities), repositories (data access), domain (processing logic)
-│   ├── services/            # Business logic services
-│   ├── static/              # Backend static assets (ML models, etc.)
-│   ├── utils/               # Utility functions
-│   ├── view/                # Presentation layer (legacy CLI output only)
-│   │   └── static/          # Flask static files (frontend build output for integrated mode)
-│   └── uploads/             # File uploads
-└── tests/                   # Backend tests
-```
 
 ## Architecture Patterns
 
@@ -183,13 +146,7 @@ npm run test          # Run Vitest tests
 - **Security**: Never log sensitive data, validate all inputs
 
 ### Python Specific
-- **PEP 8**: Follow Python style guide
-- **Type hints**: Use `typing` module (avoid `Any`)
-- **Docstrings**: Required for all public functions/classes (Sphinx format, PEP 257 conventions)
-- **Line length**: Maximum 119 characters
-- **Indentation**: 4 spaces per level
-- **Imports**: Group by type, separate with blank lines
-- **Trailing whitespaces**: Remove trailing whitespaces
+- **Docstrings**: Sphinx-style sections (`Parameters:` / `Returns:`) should be keep consistent with the example at the bottom of this file
 
 ### JavaScript/TypeScript
 - **Framework**: Vue 3 with Composition API and `<script setup>` syntax

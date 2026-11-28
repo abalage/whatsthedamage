@@ -145,8 +145,8 @@ npm run test          # Run Vitest tests
 - **Error handling**: Clear exception handling with meaningful messages
 - **Security**: Never log sensitive data, validate all inputs
 
-### Python Specific
-- **Docstrings**: Sphinx-style sections (`Parameters:` / `Returns:`) should be keep consistent with the example at the bottom of this file
+### Python
+- **Docstrings**: Write Google-style docstrings for every public function and method.
 
 ### JavaScript/TypeScript
 - **Framework**: Vue 3 with Composition API and `<script setup>` syntax
@@ -185,10 +185,8 @@ npm run test          # Run Vitest tests
 
 ## Documentation
 
-- **Update**: README.md and ARCHITECTURE.md for new features or after making significant changes
-- **Generate**: `make docs` for Sphinx documentation from docstrings
+- **Update**: README.md and `docs/` for new features or after making significant changes
 - **Localization**: Use `make lang` to extract translatable texts. Translation is done manually by developer. (English, Hungarian)
-- **Format**: Keep all documentation in English
 
 ## Security Considerations
 
@@ -203,19 +201,3 @@ npm run test          # Run Vitest tests
 - **File Uploads**: Validate MIME types and extensions
 - **CORS**: Cross-Origin Resource Sharing enabled for frontend-backend communication; development CORS for `http://localhost:3000` and `http://127.0.0.1:3000`; production configurable via Flask-CORS
 - **Model Loading**: skops provides secure model serialization with type verification
-
-## Example Code Documentation
-
-```python
-def calculate_area(radius: float) -> float:
-    """
-    Calculate the area of a circle given the radius.
-
-    Parameters:
-    radius (float): The radius of the circle.
-
-    Returns:
-    float: The area of the circle, calculated as π * radius^2.
-    """
-    import math
-    return math.pi * radius ** 2

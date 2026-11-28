@@ -19,7 +19,7 @@ DOCKER_TAG ?= $(shell set -o pipefail; python3 -m setuptools_scm 2>/dev/null | s
 VERSION ?= $(shell set -o pipefail; python3 -m setuptools_scm 2>/dev/null || echo "v0.0.0")
 
 
-.PHONY: test lint lang clean mrproper image compile-deps update-deps compile-deps-secure help docs build backend frontend frontend-build backend-test frontend-test api-contract
+.PHONY: test lint lang clean mrproper image compile-deps update-deps compile-deps-secure help build backend frontend frontend-build backend-test frontend-test api-contract
 
 # =============================================================================
 # DEVELOPMENT TARGETS
@@ -95,11 +95,6 @@ lang: dev
 # Regenerate the API contract fixture for the frontend contract tests
 api-contract:
 	$(PYTHON) scripts/generate_api_contract.py
-
-# Build Sphinx documentation
-docs:
-	$(PYTHON) $(VENV)/bin/sphinx-apidoc -f -M -T -o docs/ src/
-	SPHINXBUILD=../$(VENV)/bin/sphinx-build $(MAKE) -C docs clean html
 
 # =============================================================================
 # PODMAN TARGETS

@@ -43,9 +43,6 @@ dev = [
     "pytest-cov==7.0.0",
     "pytest-sugar==1.1.1",
     "ruff==0.17.6",
-    "sphinx-autodoc-typehints==3.2.0",
-    "sphinx-rtd-theme==3.0.2",
-    "sphinx==8.2.3",
     "tox==4.25.0",
     "types-python-dateutil==2.9.0.20250822",
     "types-PyYAML==6.0.2",
@@ -114,12 +111,13 @@ indent-width = 4
 
 [tool.ruff.lint]
 extend-select = ["D", "E501"]
+ignore = ["D417"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["whatsthedamage"]
 
 [tool.ruff.lint.pydocstyle]
-convention = "pep257"
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ANN", "D", "PLR2004"]

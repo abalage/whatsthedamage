@@ -31,6 +31,11 @@ withDefaults(defineProps<{
 /**
  * Display value of the cell: formatter function result or the
  * stringified raw value
+ * @param column - Column definition of the cell
+ * @param value - Raw cell value
+ * @param row - Row data of the cell
+ * @param index - Row index
+ * @returns The column's formatted value, or the raw value as a string
  */
 function getDisplayValue(column: Column, value: unknown, row: Record<string, unknown>, index: number): string {
   if (column.formatValue) {

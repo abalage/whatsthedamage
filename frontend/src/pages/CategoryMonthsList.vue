@@ -42,14 +42,14 @@ const columns = computed<Column[]>(() => [
     title: $gettext('Month'),
     component: TableLink,
     componentProps: (value: unknown, row?: Record<string, unknown>) => {
-      const accountId = String(row?.accountId || '')
-      const categoryId = String(row?.categoryId || '')
+      const accountId = String(row?.accountId ?? '')
+      const categoryId = String(row?.categoryId ?? '')
       const monthId = extractMonthIdFromData(row ?? {})
       return {
         to: {
           name: 'category-month-transactions',
           params: { accountId, categoryId, monthId },
-          query: buildResultQuery(String(row?.resultId || ''))
+          query: buildResultQuery(String(row?.resultId ?? ''))
         },
         class: 'clickable',
         children: String(value)
@@ -59,11 +59,16 @@ const columns = computed<Column[]>(() => [
   {
     key: 'total',
     title: $gettext('Total'),
-    formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { total_display?: string })?.total_display) || value || '')
+    formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { total_display?: string })) ?? value ?? '')
   }
 ])
 
 // Extract month_id from row data
+/**
+ *
+ * @param row - Table row data
+ * @returns The month id: the row_id month key (YYYY-MM), or the month timestamp as a string
+ */
 function extractMonthIdFromData(row: Record<string, unknown>): string {
   const rowId = row.row_id as string | undefined
 
@@ -74,7 +79,7 @@ function extractMonthIdFromData(row: Record<string, unknown>): string {
 
   // Fallback to month_timestamp if row_id is not available
   const monthTimestamp = row.month_timestamp as number | string | undefined
-  return String(monthTimestamp || '')
+  return String(monthTimestamp ?? '')
 }
 
 const {
@@ -109,7 +114,7 @@ const {
   breadcrumbItems: (data: AggregatedTransactionsResponse | null): BreadcrumbItem[] => [
     { name: $gettext('Home'), to: '/' },
     { name: $gettext('Categories'), to: { name: 'results', query: resultQuery() } },
-    { name: data ? categoriesStore.getCategoryDisplayName(data.category_id || '') : $gettext('Category Details'), active: true }
+    { name: data ? categoriesStore.getCategoryDisplayName(data.category_id ?? '') : $gettext('Category Details'), active: true }
   ],
 })
 

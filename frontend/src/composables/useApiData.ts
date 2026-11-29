@@ -36,7 +36,6 @@ export interface ApiDataResult<T> {
  * Fetching only: the caller renders errors (e.g. via ErrorState);
  * errors are stored, not rethrown, so failed refetches leave the
  * previous data in place without crashing the page.
- *
  * @param options - Configuration options
  * @returns Object with data, loading state, error, and fetch function
  */

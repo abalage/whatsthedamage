@@ -33,21 +33,21 @@ key: string
 /** Display title */
 title: string
 /**
-   * Plain-text value formatter.
-   * Returns the display text for the cell; the output is rendered
-   * escaped (never interpreted as HTML).
-   */
+ * Plain-text value formatter.
+ * Returns the display text for the cell; the output is rendered
+ * escaped (never interpreted as HTML).
+ */
 formatValue?: (value: unknown, row?: Record<string, unknown>, index?: number) => string
 /**
-   * Vue component to render in cell.
-   * Enables SPA navigation, custom components, etc.
-   */
+ * Vue component to render in cell.
+ * Enables SPA navigation, custom components, etc.
+ */
 component?: Component
 /**
-   * Props to pass to the component.
-   * Function receives (value, row, index) and returns props object.
-   * row and index are optional for backwards compatibility.
-   */
+ * Props to pass to the component.
+ * Function receives (value, row, index) and returns props object.
+ * row and index are optional for backwards compatibility.
+ */
 componentProps?: (value: unknown, row?: Record<string, unknown>, index?: number) => Record<string, unknown>
 /** CSS class(es) for cells. Can be string or array. */
 class?: string | string[]
@@ -58,18 +58,18 @@ searchable?: boolean
 /** Enable column-specific filtering. Default: true */
 filterable?: boolean
 /**
-   * Fixed-choice filter: renders a <select> instead of a text input.
-   * Filtering is an exact match on the option value (language-agnostic:
-   * values are stable ids, labels may be translated).
-   */
+ * Fixed-choice filter: renders a <select> instead of a text input.
+ * Filtering is an exact match on the option value (language-agnostic:
+ * values are stable ids, labels may be translated).
+ */
 filterOptions?: Array<{ value: string; label: string }>
 /** CSS width (e.g., "100px", "20%") */
 width?: string
 /**
-   * Route object or path for column header link.
-   * When set, clicking the column header will navigate to this location.
-   * Uses Vue Router's <router-link> if object, <a> tag if string.
-   */
+ * Route object or path for column header link.
+ * When set, clicking the column header will navigate to this location.
+ * Uses Vue Router's <router-link> if object, <a> tag if string.
+ */
 headerTo?: RouteLocationRaw
 /** Aggregate configuration for this column */
 aggregate?: ColumnAggregateConfig

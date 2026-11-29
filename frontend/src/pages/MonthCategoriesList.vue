@@ -59,11 +59,16 @@ const columns = computed<Column[]>(() => [
   {
     key: 'total',
     title: $gettext('Total'),
-    formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { total_display?: string })?.total_display) || value || '')
+    formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { total_display?: string })) ?? value ?? '')
   }
 ])
 
 // Extract category_id from row data
+/**
+ *
+ * @param row - Table row data
+ * @returns The category id from the category_url, the row's category_id, or an empty string
+ */
 function extractCategoryIdFromData(row: Record<string, unknown>): string {
   const category_id = row.category_id as string | undefined
   const categoryUrl = row.category_url as string | undefined
@@ -71,7 +76,7 @@ function extractCategoryIdFromData(row: Record<string, unknown>): string {
     const match = categoryUrl.match(/categories\/([^/]+)\/months/)
     if (match) return match[1]
   }
-  return category_id || ''
+  return category_id ?? ''
 }
 
 const {
@@ -96,11 +101,11 @@ const {
   titleBaseKey: 'Month Details',
   titleFormat: 'month',
   titleExtractor: (data: AggregatedTransactionsResponse) => {
-    const monthDate = createMonthDate(data.month || '')
+    const monthDate = createMonthDate(data.month ?? '')
     return { monthTimestamp: monthDate ? monthDate.getTime() / 1000 : 0 }
   },
   breadcrumbItems: (data: AggregatedTransactionsResponse | null): BreadcrumbItem[] => {
-    const monthDate = data ? createMonthDate(data.month || '') : null
+    const monthDate = data ? createMonthDate(data.month ?? '') : null
     const monthName = monthDate ? formatMonthYear(monthDate.getTime() / 1000) : $gettext('Month Details')
     return [
       { name: $gettext('Home'), to: '/' },

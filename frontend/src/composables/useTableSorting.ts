@@ -63,7 +63,6 @@ export function compareValues(a: unknown, b: unknown): number {
 
 /**
  * Sort state and helpers for a data table.
- *
  * @param columns - Getter for the current column definitions
  * @param options - Callbacks invoked when the sort state changes
  * @returns Sort state and operations

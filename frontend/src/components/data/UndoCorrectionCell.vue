@@ -13,8 +13,10 @@ import { useGettext } from 'vue3-gettext'
 interface Props {
   /** Whether the row's transaction has any corrections */
   corrected: boolean
-  /** Restores the original values and refreshes the row; rejects
-   *  with an error message on failure */
+  /**
+   * Restores the original values and refreshes the row; rejects
+   *  with an error message on failure
+   */
   undo: () => Promise<unknown>
 }
 
@@ -24,6 +26,9 @@ const { $gettext } = useGettext()
 const undoing = ref(false)
 const error = ref<string | undefined>(undefined)
 
+/**
+ *
+ */
 async function undoCorrections(): Promise<void> {
   if (undoing.value) return
   undoing.value = true

@@ -53,7 +53,6 @@ export interface RegressionResult {
 /**
  * Filters out points with minimum and maximum y-values from the dataset.
  * This helps prevent outliers from skewing the trendline.
- *
  * @param points - Array of regression points
  * @returns Filtered array with outliers removed, or original array if filtering
  *          would leave fewer than MIN_POINTS points
@@ -82,7 +81,6 @@ export function filterOutliers(points: RegressionPoint[]): RegressionPoint[] {
 
 /**
  * Calculates the sums required for linear regression formula.
- *
  * @param points - Array of regression points
  * @returns Object containing the four sums: sumX, sumY, sumXY, sumX2
  */
@@ -113,8 +111,11 @@ export function calculateRegressionSums(points: RegressionPoint[]): {
  * Uses the formula: y = slope * x + intercept
  * where slope = (n * ΣXY - ΣX * ΣY) / (n * ΣX² - (ΣX)²)
  * and intercept = (ΣY - slope * ΣX) / n
- *
  * @param sums - Object containing sumX, sumY, sumXY, sumX2
+ * @param sums.sumX - Sum of the x values
+ * @param sums.sumY - Sum of the y values
+ * @param sums.sumXY - Sum of the x*y products
+ * @param sums.sumX2 - Sum of the squared x values
  * @param n - Number of points
  * @returns Object containing slope and intercept
  */
@@ -147,19 +148,16 @@ export function calculateSlopeAndIntercept(
  * Calculates linear regression for a set of points.
  *
  * The line of best fit follows the formula: y = slope * x + intercept
- *
  * @param points - Array of {x, y} points for regression analysis
  * @param options - Optional configuration for regression calculation
  * @param options.excludeOutliers - If true, excludes one point with minimum y-value
  *                                 and one point with maximum y-value before calculating
  *                                 the regression (default: false)
  * @returns Object containing slope and intercept for the line of best fit
- *
  * @example
  * // Basic usage
  * import { calculateLinearRegression } from '@/js/regression';
  * const { slope, intercept } = calculateLinearRegression(points);
- *
  * @example
  * // With outlier exclusion
  * import { calculateLinearRegression } from '@/js/regression';

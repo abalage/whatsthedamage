@@ -15,6 +15,8 @@ export const THEMES: Theme[] = [
 
 /**
  * Get theme by ID
+ * @param id - ID of the theme to look up
+ * @returns The matching theme, or undefined when no theme has the given ID
  */
 export function getThemeById(id: string): Theme | undefined {
   return THEMES.find((t) => t.id === id);
@@ -22,6 +24,7 @@ export function getThemeById(id: string): Theme | undefined {
 
 /**
  * Get the default theme (first in array)
+ * @returns The first theme in the THEMES registry
  */
 export function getDefaultTheme(): Theme {
   return THEMES[0];

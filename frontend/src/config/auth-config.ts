@@ -28,6 +28,8 @@ const authConfig: AuthConfig = {
 /**
  * Get password minimum length from environment or use default.
  * This allows the frontend to use the same minimum length as the backend.
+ * @returns Password minimum length from VITE_PASSWORD_MIN_LENGTH when
+ *     it is a positive integer, else the default
  */
 export function getPasswordMinLength(): number {
   const envValue = import.meta.env.VITE_PASSWORD_MIN_LENGTH;

@@ -46,6 +46,9 @@ export function useRouteParams(): {
 
   /**
    * Converts RouteParams (which may contain string arrays) to StringRouteParams
+   * @param params - Route parameters whose values may be null, strings, or string arrays
+   * @returns Parameters with string values only; arrays use their first element,
+   *     other values become undefined
    */
   const convertParamsToString = (params: Record<string, string | string[] | null>): StringRouteParams => {
     const stringParams: StringRouteParams = {}

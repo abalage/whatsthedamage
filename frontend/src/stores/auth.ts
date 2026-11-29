@@ -24,6 +24,11 @@ import type { DataExportResponse } from '../types/auth';
 const PENDING_TOKEN_KEY = 'pending_registration_token';
 const PENDING_RECOVERY_CODE_KEY = 'pending_registration_recovery_code';
 
+/**
+ * Reads a value from sessionStorage, returning undefined when unavailable
+ * @param key - Storage key to read
+ * @returns Stored value, or undefined when absent or inaccessible
+ */
 function readSessionValue(key: string): string | undefined {
   try {
     return sessionStorage.getItem(key) ?? undefined;
@@ -32,6 +37,11 @@ function readSessionValue(key: string): string | undefined {
   }
 }
 
+/**
+ * Writes a value to sessionStorage, removing the key when undefined
+ * @param key - Storage key to write
+ * @param value - Value to store, or undefined to remove the key
+ */
 function writeSessionValue(key: string, value: string | undefined): void {
   try {
     if (value === undefined) {
@@ -138,7 +148,6 @@ export const useAuthStore = defineStore('auth', () => {
    *
    * Creates a pending registration only; the account is committed by
    * confirmRegistration() after the user acknowledges the recovery code.
-   *
    * @param username - User's desired username
    * @param password - User's password
    * @returns Promise with the pending token and recovery code
@@ -166,7 +175,6 @@ export const useAuthStore = defineStore('auth', () => {
    * success all copies of the recovery code are cleared immediately; on
    * failure the pending state is cleared as well (the token is invalid,
    * expired, or the code mismatched) so the user can register again.
-   *
    * @returns Promise with the confirmed user
    */
   async function confirmUserRegistration(): Promise<User> {
@@ -191,7 +199,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * Login with username and password.
-   *
    * @param username - User's username
    * @param password - User's password
    * @param rememberMe - Whether to remember the session
@@ -236,7 +243,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * Update the correction sharing opt-in preference.
-   *
    * @param optIn - Whether the user opts in to sharing corrections
    * @returns Promise with the updated user
    */
@@ -252,7 +258,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * Change the current user's username (right to rectification).
-   *
    * @param username - New unique username
    * @returns Promise with the updated user
    */
@@ -271,9 +276,9 @@ export const useAuthStore = defineStore('auth', () => {
    *
    * All other sessions are revoked server-side; the current session
    * stays valid.
-   *
    * @param currentPassword - Current password confirming the change
    * @param newPassword - New password (minimum 12 characters)
+   * @returns Promise that resolves when the password has been changed
    */
   async function changeUserPassword(
     currentPassword: string,
@@ -286,7 +291,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * Export all personal data of the current user (data portability).
-   *
    * @returns Promise with the machine-readable export document
    */
   async function exportData(): Promise<DataExportResponse> {
@@ -300,7 +304,6 @@ export const useAuthStore = defineStore('auth', () => {
    * a grace period; logging in before that cancels it. Local auth
    * state is cleared only on success: a failed request (e.g. wrong
    * password) leaves the still-valid session intact.
-   *
    * @param password - Current password confirming the deletion request
    * @param revokeSharedCorrections - Whether to also withdraw the
    * user's shared correction contributions when the account is deleted
@@ -326,7 +329,6 @@ export const useAuthStore = defineStore('auth', () => {
    * code is returned to the caller for one-time display — it is NOT
    * stored in the shared recoveryCode state (that belongs to the
    * registration flow).
-   *
    * @param password - Current password confirming the regeneration
    * @returns Promise with the new formatted recovery code
    */

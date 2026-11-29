@@ -187,7 +187,6 @@ const useFormStore = defineStore('form', () => {
    *
    * The caller (useFormWithNavigation) is responsible for user-facing
    * feedback and navigation based on the returned code.
-   *
    * @returns Promise with the resultId or a failure code
    */
   const prepareSubmit = async (): Promise<SubmitResult> => {

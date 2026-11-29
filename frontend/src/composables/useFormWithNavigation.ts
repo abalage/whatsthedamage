@@ -28,7 +28,6 @@ interface FormWithNavigation {
 
 /**
  * Form submission with navigation to the results page
- *
  * @returns The form store instance, a translation helper for
  *  validation error codes, and the navigation-capable submit function
  */

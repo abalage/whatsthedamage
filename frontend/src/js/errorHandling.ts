@@ -15,7 +15,6 @@ import { logger } from './logger'
 
 /**
  * Install the global error handlers on a Vue app instance.
- *
  * @param app - Vue application instance
  */
 export function installGlobalErrorHandlers(app: App): void {

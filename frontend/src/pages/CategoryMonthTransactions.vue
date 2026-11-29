@@ -61,7 +61,7 @@ const {
   breadcrumbItems: (data: TransactionListResponse | null): BreadcrumbItem[] => {
     // Extract category and month from first transaction
     const firstTxn = data?.transactions[0]
-    const categoryName = firstTxn ? categoriesStore.getCategoryDisplayName(firstTxn.category_id || '') : null
+    const categoryName = firstTxn ? categoriesStore.getCategoryDisplayName(firstTxn.category_id ?? '') : null
     const monthTimestamp = firstTxn ? toEpoch(firstTxn.date) : null
     const monthName = monthTimestamp !== null ? formatMonthYear(monthTimestamp) : null
     return [
@@ -100,13 +100,13 @@ const categoryFilterOptions = computed(() => {
 // Table columns; the edit-mode undo column is toggled from the toolbar
 const columns = computed<Column[]>(() => {
   const cols: Column[] = [
-    { key: 'date', title: $gettext('Date'), formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { date_display?: string })?.date_display) || value || '') },
+    { key: 'date', title: $gettext('Date'), formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { date_display?: string })) ?? value ?? '') },
     categoryColumn(categoryFilterOptions.value),
     merchantColumn(),
     {
       key: 'amount',
       title: $gettext('Amount'),
-      formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { amount_display?: string })?.amount_display) || value || '')
+      formatValue: (value: unknown, row?: Record<string, unknown>) => String(((row as { amount_display?: string })) ?? value ?? '')
     },
     noticeColumn()
   ]
@@ -131,11 +131,12 @@ const tableData = computed(() => {
   const rows = (transactionsData.value?.transactions ?? []).map(t => ({
     date: t.date,
     date_display: formatDateISO(t.date),
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- '' also marks an uncategorized transaction
     category_id: t.category_id || UNCATEGORIZED,
     merchant: merchantOf(t),
     amount: t.amount,
     amount_display: t.amount.toFixed(2),
-    notice: t.notice || '',
+    notice: t.notice ?? '',
     corrected: isCorrected(t),
     row_id: String(t.id),
     transaction_id: t.id,

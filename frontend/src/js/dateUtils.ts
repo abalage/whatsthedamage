@@ -11,7 +11,6 @@ import { useLocaleStore } from '../stores/locale';
  * Uses the current app locale from the locale store to format the date
  * according to the user's language preferences.
  * Must be called within a component setup function or composable context.
- *
  * @param timestamp - Unix epoch timestamp in seconds
  * @returns Formatted month and year string (e.g., "January 2024", "2024 január")
  */
@@ -33,7 +32,6 @@ export function formatMonthYear(timestamp: number): string {
 /**
  * Extract year and month in ISO format (YYYY-MM) from a date string.
  * Handles various date formats (YYYY-MM-DD, YYYY.MM.DD, etc.)
- *
  * @param dateString - Date string in any format
  * @returns Month key in YYYY-MM format, or 'unknown' if parsing fails
  */
@@ -110,7 +108,6 @@ export function extractMonthKey(dateString: string | undefined): string {
 /**
  * Create a Date object for the first day of a month from a month key.
  * Handles month keys in YYYY-MM format.
- *
  * @param monthKey - Month key in YYYY-MM format
  * @returns Date object for the first day of the month, or undefined if invalid
  */
@@ -135,7 +132,6 @@ export function createMonthDate(monthKey: string): Date | undefined {
 
 /**
  * Format a month key (YYYY-MM) into a human-readable display format.
- *
  * @param monthKey - Month key in YYYY-MM format
  * @returns Formatted month name (e.g. "Jan 2025"), or the input when invalid
  */
@@ -151,7 +147,6 @@ export function formatMonthKey(monthKey: string): string {
  * Parse ISO date string to Date object.
  * Handles ISO 8601 formats (YYYY-MM-DD, YYYY-MM-DDTHH:MM:SS, etc.)
  * Also falls back to parsing numeric strings (epoch timestamps) for backward compatibility.
- *
  * @param dateString - ISO 8601 date string or epoch timestamp string
  * @returns Date object (local timezone) or null if invalid
  */
@@ -182,7 +177,6 @@ function parseDate(dateString: string | null | undefined): Date | null {
 /**
  * Format date as YYYY-MM-DD.
  * Accepts Date objects or ISO date strings.
- *
  * @param date - Date object or ISO string
  * @returns Date string in YYYY-MM-DD format
  */
@@ -196,7 +190,6 @@ export function formatDateISO(date: Date | string | null): string {
 /**
  * Extract year-month key (YYYY-MM) for grouping.
  * Accepts Date objects or ISO date strings.
- *
  * @param date - Date object or ISO string
  * @returns Year-month string (e.g., "2024-01")
  */
@@ -212,7 +205,6 @@ export function getMonthKey(date: Date | string | null): string {
 /**
  * Convert Date to epoch timestamp (for legacy code paths).
  * Accepts Date objects or ISO date strings.
- *
  * @param date - Date object or ISO string
  * @returns Unix timestamp in seconds, or null
  */

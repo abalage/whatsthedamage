@@ -26,7 +26,6 @@ interface UseTablePaginationReturn {
 
 /**
  * Pagination state and helpers for a data table.
- *
  * @param totalItems - Getter for the total item count (the table
  *     passes the length of its filtered data)
  * @param pageSize - Getter for the configured items per page

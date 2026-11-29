@@ -40,6 +40,9 @@ interface AggregatedRow {
 /**
  * Build the aggregated data rows of one account: transactions grouped
  * by category and month (YYYY-MM), with per-group totals.
+ * @param accountId - ID of the account whose transactions are aggregated
+ * @param accountTransactions - Transactions of the account to group
+ * @returns Aggregated rows, one per category-month cell with its total and details
  */
 function aggregateAccountData(accountId: string, accountTransactions: TransactionListItem[]): AggregatedRow[] {
   // Group transactions by category_id and month (YYYY-MM)
@@ -108,7 +111,6 @@ function aggregateAccountData(accountId: string, accountTransactions: Transactio
  * Transform a flat transaction list into the ResultsApiResponse format
  * used by the pivot store, grouping transactions by account, then by
  * category and month.
- *
  * @param transactions - Flat transaction list from the API
  * @returns ResultsApiResponse with one account entry per account id
  */

@@ -15,7 +15,6 @@ import { computed, ref, type Ref } from 'vue'
  *
  * Accepts both JSON-serialized values and the legacy raw-string format
  * used by earlier versions of the stores.
- *
  * @param key - Storage key
  * @param validate - Type guard accepting the parsed value when valid
  * @returns The stored value, or undefined when missing or invalid
@@ -43,7 +42,6 @@ function readPersisted<T>(key: string, validate: (value: unknown) => value is T)
  * The ref initializes from the stored value when it passes `validate`;
  * otherwise the default is used. Every subsequent set serializes to
  * storage.
- *
  * @param key - localStorage key
  * @param defaultValue - Value used when nothing valid is stored
  * @param validate - Runtime check for the parsed stored value

@@ -54,7 +54,12 @@ const mountTable = (): VueWrapper =>
     },
   });
 
-/** setColumnFilter is exposed via defineExpose, invisible to wrapper.vm typing */
+/**
+ * setColumnFilter is exposed via defineExpose, invisible to wrapper.vm typing
+ * @param wrapper - Mounted VueDataTable wrapper
+ * @param key - Key of the column to filter
+ * @param value - Filter value to apply to the column
+ */
 const setFilter = (wrapper: VueWrapper, key: string, value: string): void => {
   (wrapper.vm as unknown as { setColumnFilter: (key: string, value: string) => void })
     .setColumnFilter(key, value);

@@ -21,6 +21,12 @@ interface CategoryConfig {
 
 
 // Helper to create test data
+/**
+ * Creates multi-category chart data for testing
+ * @param numBars - Number of bars (data points) to generate
+ * @param numCategories - Number of value categories per bar
+ * @returns Array of chart data objects, one per bar
+ */
 function createTestData(numBars: number, numCategories: number): MultiCategoryChartData[] {
   return Array.from({ length: numBars }, (_, barIndex) => ({
     label: `Bar ${barIndex}`,
@@ -34,6 +40,11 @@ function createTestData(numBars: number, numCategories: number): MultiCategoryCh
   }));
 }
 
+/**
+ * Creates category configurations for testing
+ * @param numCategories - Number of categories to generate
+ * @returns Array of category config objects
+ */
 function createTestCategories(numCategories: number): CategoryConfig[] {
   return Array.from({ length: numCategories }, (_, index) => ({
     id: `category_${index}`,

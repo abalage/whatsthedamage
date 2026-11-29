@@ -18,7 +18,6 @@ const CSRF_COOKIE_NAME = 'csrf_token';
 
 /**
  * Get the current CSRF token from the cookie.
- *
  * @returns The CSRF token, or undefined when the cookie is absent
  */
 export function getCsrfToken(): string | undefined {

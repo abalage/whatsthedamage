@@ -1,58 +1,19 @@
 # Frontend Architecture — AI Agent Onboarding
 
-This document orients AI coding agents working in `frontend/`. All facts were
-extracted from the codebase; verify against source when the code and this
-document disagree. Also read the repository-level `AGENTS.md` first — its
-rules (never commit, run quality gates, no summary files, etc.) always apply.
+This document orients AI coding agents working in `frontend/`. Also read the repository-level `AGENTS.md` first.
 
 ## Stack (verified from `frontend/package.json`)
 
-- **Vue 3.5** with Composition API and `<script setup>` syntax
-- **TypeScript 6** (`tsconfig.json`, `strict: true`, path alias `@/*` → `./src/*`)
-- **Vite 8** build tool, ESM modules (`"type": "module"`)
-- **Pinia 3** state management
-- **Vue Router 5** (`createWebHistory`) with auth navigation guards
-- **vue3-gettext 4** for i18n (English, Hungarian)
-- **Bootstrap 5.3** CSS (plus Popper.js); chart.js 4 via vue-chartjs
-- **Vitest 4** + jsdom for tests; ESLint 10 + Prettier; Knip for dead-code detection
-- Node.js 24+
+- **Vue** with Composition API
+- **TypeScript**
+- **Vite** build tool
+- **Pinia** state management
+- **Vue Router**
+- **vue3-gettext** for i18n
+- **Bootstrap** CSS
+- **Vitest**
 
-## Where things live
-
-```text
-frontend/
-├── index.html              # Vite entry
-├── vite.config.js          # Build, dev proxy, Vitest config
-├── eslint.config.js        # ESLint (flat config)
-├── knip.config.js          # Unused file/export detection
-├── tsconfig.json           # Strict TS, @/* alias
-├── public/                 # Static assets copied verbatim
-└── src/
-    ├── main.ts             # App bootstrap (see below)
-    ├── App.vue
-    ├── pages/              # Route-level components (one per route)
-    ├── components/
-    │   ├── auth/           # PasswordResetForm, RecoveryCodeDisplay
-    │   ├── charts/         # BarChart, PieChart (chart.js wrappers)
-    │   ├── data/           # VueDataTable, TableCell, EditableCell, UndoCorrectionCell, ...
-    │   └── layout/         # BreadcrumbNavigation, PageHeader, LoadingState, ErrorState
-    ├── composables/        # Reusable Composition-API functions
-    ├── stores/             # Pinia stores (one file per store)
-    ├── router/index.ts     # Route table + auth guard
-    ├── js/
-    │   ├── api.ts          # Barrel re-exporting js/api/*
-    │   ├── api/            # request.ts (transport), auth.ts, transactions.ts, processing.ts
-    │   ├── themes/         # Single default theme (Baltic Blue) definition
-    │   └── ...             # csrfToken, dateUtils, gettext, logger, resultsTransform, routeUtils
-    ├── directives/popover.ts
-    ├── config/             # auth-config.ts, highlight-config.ts
-    ├── types/              # api.ts, auth.ts, column.ts, index.ts (AppError)
-    ├── locales/            # en.po, hu.po, messages.pot, translations.json
-    └── css/                # main.css, auth.css (imported after Bootstrap)
-```
-
-Tests live in `frontend/test/` (Vitest, `test/**/*.{test,spec}.?(c|m)[jt]s?(x)`,
-`test/setup.ts` global setup).
+Tests live in `frontend/test/`.
 
 ## Application bootstrap (`src/main.ts`)
 
@@ -316,38 +277,10 @@ Tablet:
 
 ## Testing and quality gates
 
-Every change must pass, from `frontend/`:
-
-```bash
-npm run lint          # ESLint (.ts, .js, .vue)
-npm run type-check    # tsc --noEmit
-npm run knip          # unused files/exports detection
-npm run test          # Vitest (jsdom, test/ directory)
-```
-
-Or from the repo root: `make frontend-test` / `make test` (full stack).
-Fix all errors; address warnings unless the user approves otherwise.
-Place new tests in `frontend/test/` mirroring the source layout
-(`test/composables/`, `test/pages/` exist for this).
+Invoke skill 'frontend-testing'
 
 ## Conventions that reviewers will enforce
 
-- Vue 3 Composition API with `<script setup lang="ts">`; never options API
-  for new components
-- Strict TypeScript; avoid `any`
-- Never use `null` for optional values — use `undefined`
-- Prefer functions over classes; async/await for asynchrony; no callbacks
-- ES2022 features; Node built-ins (`node:` prefix) over new dependencies —
-  ask before adding any npm package
-- No comments unless absolutely necessary; self-documenting names
-- Do not add DataTables.net/jQuery; use `VueDataTable.vue` and the existing
-  chart components
-- Bootstrap 5 via native HTML elements + Bootstrap classes directly; do not
-  create wrapper components for Bootstrap elements; always use the default
-  theme's semantic CSS variables (e.g. `bg-surface-primary`,
-  `text-on-primary`) — never hardcode colors
-- Security: never log passwords, session tokens, CSRF tokens, or recovery
-  codes; the API layer handles CSRF automatically — do not bypass it
 - Keep date exchange in ISO 8601 (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)
 
 ## Typical data flow (reference for new pages)

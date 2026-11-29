@@ -1,6 +1,5 @@
 VENV := .venv
 PYTHON := $(VENV)/bin/python
-PYBABEL := $(VENV)/bin/pybabel
 PIP := $(VENV)/bin/pip
 PIP_SYNC := $(VENV)/bin/pip-sync
 PIP_COMPILE := $(VENV)/bin/pip-compile

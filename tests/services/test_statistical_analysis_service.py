@@ -1,5 +1,8 @@
 """Tests for StatisticalAnalysisService and related algorithms."""
 
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
 import pytest
 
 from whatsthedamage.models.domain.dt_models import CellHighlight
@@ -611,3 +614,39 @@ class TestStatisticalAlgorithmIntegration:
         assert not hasattr(highlights[0], "row")
         assert not hasattr(highlights[0], "column")
         assert highlights[0].highlight_types == ["mock_highlight"]
+
+
+def test_group_by_month_keys_are_utc_dates():
+    """Test that month grouping keys are YYYY-MM derived in UTC (AD-6)."""
+    transactions = [
+        SimpleNamespace(date=datetime(2026, 11, 30, 23, 30), category_id="grocery"),
+        # 2026-12-01T00:30+01:00 is 2026-11-30T23:30Z: the UTC month is 2026-11.
+        # Raw strftime on the aware value would yield 2026-12, so this case
+        # distinguishes the UTC derivation from a naive one.
+        SimpleNamespace(
+            date=datetime(2026, 12, 1, 0, 30, tzinfo=timezone(timedelta(hours=1))),
+            category_id="home",
+        ),
+        SimpleNamespace(date=None, category_id="other"),
+    ]
+
+    groups = StatisticalAnalysisService._group_by_month(transactions)
+
+    assert set(groups.keys()) == {"2026-11", "unknown"}
+    assert len(groups["2026-11"]) == 2
+
+
+def test_group_by_category_and_month_keys_are_utc_dates():
+    """Test that category-and-month grouping embeds the UTC YYYY-MM key (AD-6)."""
+    transactions = [
+        SimpleNamespace(date=datetime(2026, 11, 30, 23, 30), category_id="grocery"),
+        # 2026-12-01T00:30+01:00 is 2026-11-30T23:30Z: the UTC month is 2026-11.
+        SimpleNamespace(
+            date=datetime(2026, 12, 1, 0, 30, tzinfo=timezone(timedelta(hours=1))),
+            category_id="grocery",
+        ),
+    ]
+
+    groups = StatisticalAnalysisService._group_by_category_and_month(transactions)
+
+    assert set(groups.keys()) == {"grocery_2026-11"}

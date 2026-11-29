@@ -133,7 +133,7 @@ roman-numerals==4.1.0
     # via roman-numerals-py
 roman-numerals-py==4.1.0
     # via sphinx
-ruff==0.13.2
+ruff==0.17.6
     # via whatsthedamage (pyproject.toml)
 scikit-learn==1.7.2
     # via

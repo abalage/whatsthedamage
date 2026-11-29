@@ -4,6 +4,7 @@ import tseslint from 'typescript-eslint';
 import vue from 'eslint-plugin-vue';
 import vueParser from 'vue-eslint-parser';
 import pinia from 'eslint-plugin-pinia';
+import jsdoc from 'eslint-plugin-jsdoc';
 import prettier from 'eslint-config-prettier';
 
 export default [
@@ -11,6 +12,7 @@ export default [
   ...tseslint.configs.recommended,
   ...vue.configs['flat/recommended'], // Vue 3 recommended rules
   pinia.configs['recommended-flat'],
+  jsdoc.configs['flat/recommended-typescript'],
   {
     files: ['**/*.vue'],
     languageOptions: {
@@ -20,16 +22,31 @@ export default [
       },
       parser: vueParser,
       parserOptions: {
+        projectService: true,
+        extraFileExtensions: ['.vue'],
+        tsconfigRootDir: import.meta.dirname,
         ecmaVersion: 'latest',
         sourceType: 'module',
         parser: tseslint.parser,
       },
     },
     rules: {
-      '@typescript-eslint/prefer-nullish-coalescing': 'off',
+      '@typescript-eslint/prefer-nullish-coalescing': 'error',
       '@typescript-eslint/prefer-optional-chain': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/naming-convention': [
+        'error',
+        {
+          selector: 'default',
+          format: ['camelCase', 'snake_case', 'PascalCase', 'UPPER_CASE'],
+          leadingUnderscore: 'allow',
+          trailingUnderscore: 'allow',
+        },
+        { selector: 'typeLike', format: ['PascalCase'] },
+        { selector: 'objectLiteralProperty', modifiers: ['requiresQuotes'], format: null },
+        { selector: 'typeProperty', modifiers: ['requiresQuotes'], format: null },
+      ],
     },
   },
   {
@@ -67,6 +84,18 @@ export default [
       '@typescript-eslint/prefer-nullish-coalescing': 'error',
       '@typescript-eslint/prefer-optional-chain': 'error',
       '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/naming-convention': [
+        'error',
+        {
+          selector: 'default',
+          format: ['camelCase', 'snake_case', 'PascalCase', 'UPPER_CASE'],
+          leadingUnderscore: 'allow',
+          trailingUnderscore: 'allow',
+        },
+        { selector: 'typeLike', format: ['PascalCase'] },
+        { selector: 'objectLiteralProperty', modifiers: ['requiresQuotes'], format: null },
+        { selector: 'typeProperty', modifiers: ['requiresQuotes'], format: null },
+      ],
     },
   },
   {

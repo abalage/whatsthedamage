@@ -34,7 +34,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "babel==2.17.0",
     "coverage==7.10.7",
     "mypy==1.18.2",
     "pandas-stubs==2.3.2.250926",
@@ -42,10 +41,7 @@ dev = [
     "pytest==8.4.2",
     "pytest-cov==7.0.0",
     "pytest-sugar==1.1.1",
-    "ruff==0.13.2",
-    "sphinx-autodoc-typehints==3.2.0",
-    "sphinx-rtd-theme==3.0.2",
-    "sphinx==8.2.3",
+    "ruff==0.17.6",
     "tox==4.25.0",
     "types-python-dateutil==2.9.0.20250822",
     "types-PyYAML==6.0.2",
@@ -84,18 +80,47 @@ package-dir = {"" = "src"}
 files = "src"
 ignore_missing_imports = true
 strict = true
+disallow_any_explicit = true
 warn_unreachable = true
 warn_no_return = true
 disable_error_code = ["misc", "unused-ignore"]
 
+[[tool.mypy.overrides]]
+module = [
+    "whatsthedamage.models.database.*",
+    "whatsthedamage.models.domain.machine_learning",
+    "whatsthedamage.models.domain.statistical_algorithms",
+    "whatsthedamage.services.ml_service",
+    "whatsthedamage.services.smote_service",
+    "whatsthedamage.services.response_formatting_service",
+]
+disallow_any_explicit = false
+
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
+testpaths = ["tests"]
+addopts = "--cov=whatsthedamage --cov-branch --cov-report=term-missing --cov-fail-under=80"
+
+[tool.coverage.run]
+source = ["src/whatsthedamage"]
 
 [tool.ruff]
 line-length = 119
+indent-width = 4
 
 [tool.ruff.lint]
-select = ["C901", "PLR0912"]
+extend-select = ["S", "D", "E501"]
+ignore = ["D417"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["whatsthedamage"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN", "D", "PLR2004"]
+"migrations/**" = ["D", "ANN"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 11
@@ -105,3 +130,4 @@ min_confidence = 80
 paths = ["src", "tests"]
 sort_by_size = true
 verbose = false
+ignore_names = ["fixture_*", "*_fixture", "view_function"]

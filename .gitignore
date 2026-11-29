@@ -189,3 +189,6 @@ memory-bank/
 # ML test data
 src/whatsthedamage/static/model-rf-*
 app.db
+_bmad
+_bmad-output
+.agents

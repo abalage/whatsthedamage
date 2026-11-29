@@ -4,9 +4,13 @@ This service provides bidirectional mapping between sensitive data (account numb
 category names, timestamps) and opaque identifiers to prevent information leakage
 in URLs while maintaining the ability to look up the original data.
 """
-from typing import Dict, Optional, Any, cast
+
 import hashlib
+from typing import cast
+
+from whatsthedamage.models.domain.account import Account
 from whatsthedamage.services.cache_service import CacheService
+
 
 class IdMappingService:
     """Service for mapping sensitive data to opaque identifiers and vice versa."""
@@ -31,7 +35,7 @@ class IdMappingService:
         Returns:
             Opaque identifier string
         """
-        hash_obj = hashlib.sha256(value.encode('utf-8'))
+        hash_obj = hashlib.sha256(value.encode("utf-8"))
         return f"{prefix}_{hash_obj.hexdigest()[:8]}"
 
     def get_account_id(self, result_id: str, account_number: str) -> str:
@@ -58,7 +62,7 @@ class IdMappingService:
         self._cache.set(reverse_cache_key, account_number)
         return account_id
 
-    def get_account_number(self, result_id: str, account_id: str) -> Optional[str]:
+    def get_account_number(self, result_id: str, account_id: str) -> str | None:
         """Reverse mapping: Get original account number from opaque ID.
 
         Args:
@@ -70,7 +74,7 @@ class IdMappingService:
         """
         reverse_cache_key = f"reverse_mapping:{result_id}:account:{account_id}"
         cached_value = self._cache.get(reverse_cache_key)
-        return cast(Optional[str], cached_value)
+        return cast(str | None, cached_value)
 
     def get_category_id(self, result_id: str, category_name: str) -> str:
         """Map category name to opaque ID.
@@ -96,7 +100,7 @@ class IdMappingService:
         self._cache.set(reverse_cache_key, category_name)
         return category_id
 
-    def get_category_name(self, result_id: str, category_id: str) -> Optional[str]:
+    def get_category_name(self, result_id: str, category_id: str) -> str | None:
         """Reverse mapping: Get original category name from opaque ID.
 
         Args:
@@ -108,7 +112,7 @@ class IdMappingService:
         """
         reverse_cache_key = f"reverse_mapping:{result_id}:category:{category_id}"
         cached_value = self._cache.get(reverse_cache_key)
-        return cast(Optional[str], cached_value)
+        return cast(str | None, cached_value)
 
     def get_month_id(self, month_timestamp: str) -> str:
         """Map timestamp to opaque month ID using hashing.
@@ -135,7 +139,7 @@ class IdMappingService:
         self._cache.set(reverse_cache_key, month_timestamp)
         return month_id
 
-    def get_month_timestamp(self, month_id: str) -> Optional[str]:
+    def get_month_timestamp(self, month_id: str) -> str | None:
         """Reverse mapping: Get original timestamp from opaque month ID.
 
         Args:
@@ -144,15 +148,15 @@ class IdMappingService:
         Returns:
             Original timestamp string or None if not found
         """
-        if not month_id.startswith('month_'):
+        if not month_id.startswith("month_"):
             return None
 
         # Look up the original timestamp from cache using reverse mapping
         reverse_cache_key = f"reverse_mapping:month:{month_id}"
         cached_value = self._cache.get(reverse_cache_key)
-        return cast(Optional[str], cached_value)
+        return cast(str | None, cached_value)
 
-    def create_mappings_for_result(self, result_id: str, dt_responses_by_account: Dict[str, Any]) -> None:
+    def create_mappings_for_result(self, result_id: str, dt_responses_by_account: dict[str, Account]) -> None:
         """Create all necessary mappings for a processing result.
 
         This method should be called after processing to pre-generate all ID mappings.
@@ -179,4 +183,3 @@ class IdMappingService:
         # Note: Flask-Caching SimpleCache doesn't provide easy key enumeration
         # In production, consider using a more sophisticated cache backend
         # For now, we'll rely on cache timeout for automatic cleanup
-        pass

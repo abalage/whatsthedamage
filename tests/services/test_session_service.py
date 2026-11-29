@@ -4,8 +4,8 @@ import pytest
 from flask import Flask, session
 
 from whatsthedamage.services.session_service import (
-    SessionService,
     FormData,
+    SessionService,
 )
 
 
@@ -13,8 +13,8 @@ from whatsthedamage.services.session_service import (
 def app():
     """Create Flask app for testing with session support."""
     app = Flask(__name__)
-    app.config['SECRET_KEY'] = 'test-secret-key'
-    app.config['TESTING'] = True
+    app.config["SECRET_KEY"] = "test-secret-key"
+    app.config["TESTING"] = True
     return app
 
 
@@ -28,13 +28,13 @@ def session_service():
 def sample_form_data():
     """Sample form data for testing."""
     return {
-        'filename': 'test.csv',
-        'config': 'config.yml',
-        'start_date': '2023-01-01',
-        'end_date': '2023-12-31',
-        'verbose': True,
-        'filter': 'January',
-        'ml': True
+        "filename": "test.csv",
+        "config": "config.yml",
+        "start_date": "2023-01-01",
+        "end_date": "2023-12-31",
+        "verbose": True,
+        "filter": "January",
+        "ml": True,
     }
 
 
@@ -42,13 +42,8 @@ def sample_form_data():
 def sample_table_data():
     """Sample table data for testing."""
     return {
-        'headers': ['Category', 'Amount'],
-        'rows': [
-            [
-                {'data': 'Food', 'sort': 'food'},
-                {'data': '100.00', 'sort': 100.0}
-            ]
-        ]
+        "headers": ["Category", "Amount"],
+        "rows": [[{"data": "Food", "sort": "food"}, {"data": "100.00", "sort": 100.0}]],
     }
 
 
@@ -62,33 +57,39 @@ class TestFormData:
         assert form_data.verbose is False
         assert form_data.ml is False
 
-    @pytest.mark.parametrize("input_data,expected_values", [
-        # Full data
-        (
-            {
-                'filename': 'test.csv', 'config': 'config.yml',
-                'start_date': '2023-01-01', 'end_date': '2023-12-31',
-                'verbose': True,
-                'filter': 'January', 'ml': True
-            },
-            {
-                'filename': 'test.csv', 'config': 'config.yml',
-                'start_date': '2023-01-01', 'end_date': '2023-12-31',
-                'verbose': True,
-                'filter': 'January', 'ml': True
-            }
-        ),
-        # Partial data
-        (
-            {'filename': 'test.csv', 'start_date': '2023-01-01'},
-            {'filename': 'test.csv', 'start_date': '2023-01-01', 'config': None, 'verbose': False}
-        ),
-        # Boolean conversion
-        (
-            {'verbose': 'true', 'ml': 1},
-            {'verbose': True, 'ml': True}
-        ),
-    ])
+    @pytest.mark.parametrize(
+        "input_data,expected_values",
+        [
+            # Full data
+            (
+                {
+                    "filename": "test.csv",
+                    "config": "config.yml",
+                    "start_date": "2023-01-01",
+                    "end_date": "2023-12-31",
+                    "verbose": True,
+                    "filter": "January",
+                    "ml": True,
+                },
+                {
+                    "filename": "test.csv",
+                    "config": "config.yml",
+                    "start_date": "2023-01-01",
+                    "end_date": "2023-12-31",
+                    "verbose": True,
+                    "filter": "January",
+                    "ml": True,
+                },
+            ),
+            # Partial data
+            (
+                {"filename": "test.csv", "start_date": "2023-01-01"},
+                {"filename": "test.csv", "start_date": "2023-01-01", "config": None, "verbose": False},
+            ),
+            # Boolean conversion
+            ({"verbose": "true", "ml": 1}, {"verbose": True, "ml": True}),
+        ],
+    )
     def test_form_data_from_dict(self, input_data, expected_values):
         """Test FormData.from_dict with various inputs."""
         form_data = FormData.from_dict(input_data)
@@ -114,12 +115,12 @@ class TestSessionServiceFormData:
         with app.test_request_context():
             # Store
             session_service.store_form_data(sample_form_data)
-            assert session['form_data'] == sample_form_data
+            assert session["form_data"] == sample_form_data
 
             # Retrieve
             retrieved = session_service.retrieve_form_data()
             assert retrieved is not None
-            assert retrieved.filename == 'test.csv'
+            assert retrieved.filename == "test.csv"
             assert retrieved.verbose is True
 
     def test_retrieve_form_data_when_missing(self, app, session_service):
@@ -160,7 +161,7 @@ class TestSessionServiceIntegration:
 
             # Retrieve form data
             retrieved_form = session_service.retrieve_form_data()
-            assert retrieved_form.filename == 'test.csv'
+            assert retrieved_form.filename == "test.csv"
             assert retrieved_form.verbose is True
 
             # Clear session
@@ -173,8 +174,8 @@ class TestSessionServiceIntegration:
             service1 = SessionService()
             service2 = SessionService()
 
-            service1.store_form_data({'filename': 'test.csv'})
+            service1.store_form_data({"filename": "test.csv"})
             retrieved = service2.retrieve_form_data()
 
             assert retrieved is not None
-            assert retrieved.filename == 'test.csv'
+            assert retrieved.filename == "test.csv"

@@ -7,20 +7,12 @@ never exposed via the API and shared corrections otherwise remain
 anonymous.
 """
 
-from datetime import datetime, UTC
-from typing import TYPE_CHECKING
-from sqlalchemy import (
-    Column, ForeignKey, Integer, DateTime, UniqueConstraint
-)
+from datetime import UTC, datetime
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from whatsthedamage.models.database.base import Base
-
-if TYPE_CHECKING:
-    from whatsthedamage.models.database.user import User
-    from whatsthedamage.models.database.shared_correction import (
-        SharedCorrection
-    )
 
 
 class SharedCorrectionContribution(Base):
@@ -41,31 +33,19 @@ class SharedCorrectionContribution(Base):
         contributed_at: Timestamp of the user's first contribution.
     """
 
-    __tablename__ = 'shared_correction_contributions'
+    __tablename__ = "shared_correction_contributions"
     __table_args__ = (
-        UniqueConstraint(
-            'user_id',
-            'shared_correction_id',
-            name='uq_contribution_user_shared_correction'
-        ),
+        UniqueConstraint("user_id", "shared_correction_id", name="uq_contribution_user_shared_correction"),
     )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(
-        Integer, ForeignKey('users.id'), nullable=False, index=True
-    )
-    shared_correction_id = Column(
-        Integer, ForeignKey('shared_corrections.id'), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    shared_correction_id = Column(Integer, ForeignKey("shared_corrections.id"), nullable=False)
     contribution_count = Column(Integer, nullable=False, default=1)
-    contributed_at = Column(
-        DateTime, nullable=False, default=lambda: datetime.now(UTC)
-    )
+    contributed_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
-    user = relationship('User', back_populates='contributions')
-    shared_correction = relationship(
-        'SharedCorrection', back_populates='contributions'
-    )
+    user = relationship("User", back_populates="contributions")
+    shared_correction = relationship("SharedCorrection", back_populates="contributions")
 
     def __repr__(self) -> str:
         """Return string representation of SharedCorrectionContribution."""

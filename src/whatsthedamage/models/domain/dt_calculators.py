@@ -1,12 +1,12 @@
-"""
-Default calculator functions for AccountResponseBuilder.
+"""Default calculator functions for AccountResponseBuilder.
 
 Calculators are functions that receive a AccountResponseBuilder instance
 and return a list of AggregatedRow objects. They are invoked sequentially
 after all category data has been added to the builder.
 """
 
-from typing import List, Dict, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING
+
 from whatsthedamage.models.common.display_fields import DateField
 from whatsthedamage.models.domain.dt_models import AggregatedRow
 
@@ -14,9 +14,8 @@ if TYPE_CHECKING:
     from whatsthedamage.models.domain.dt_response_builder import AccountResponseBuilder
 
 
-def create_balance_rows(builder: "AccountResponseBuilder") -> List[AggregatedRow]:
-    """
-    Default calculator that creates Balance category rows for each month.
+def create_balance_rows(builder: "AccountResponseBuilder") -> list[AggregatedRow]:
+    """Default calculator that creates Balance category rows for each month.
 
     Balance represents the sum of all category totals for a given month.
     This function serves as a reference implementation of the calculator pattern.
@@ -37,16 +36,15 @@ def create_balance_rows(builder: "AccountResponseBuilder") -> List[AggregatedRow
             total_amount=total_amount,
             details=[],  # Balance has no detail rows
             date_field=month_field,
-            is_calculated=True  # Mark as calculated data
+            is_calculated=True,  # Mark as calculated data
         )
         balance_rows.append(balance_row)
 
     return balance_rows
 
 
-def create_total_spendings(builder: "AccountResponseBuilder") -> List[AggregatedRow]:
-    """
-    Calculator that creates "Total Spendings" rows for each month.
+def create_total_spendings(builder: "AccountResponseBuilder") -> list[AggregatedRow]:
+    """Calculator that creates "Total Spendings" rows for each month.
 
     Sums all negative amounts (expenses) for each month as positive values,
     excluding calculated rows like Balance.
@@ -86,16 +84,15 @@ def create_total_spendings(builder: "AccountResponseBuilder") -> List[Aggregated
             total_amount=total,
             details=[],
             date_field=month_field,
-            is_calculated=True  # Mark as calculated data
+            is_calculated=True,  # Mark as calculated data
         )
         spendings_rows.append(spendings_row)
 
     return spendings_rows
 
 
-def create_cost_of_living_rows(builder: "AccountResponseBuilder") -> List[AggregatedRow]:
-    """
-    Calculator that creates "Cost of Living" rows for each month.
+def create_cost_of_living_rows(builder: "AccountResponseBuilder") -> list[AggregatedRow]:
+    """Calculator that creates "Cost of Living" rows for each month.
 
     Sums all transaction amounts from the configured list of categories that
     represent essential living expenses.
@@ -113,7 +110,7 @@ def create_cost_of_living_rows(builder: "AccountResponseBuilder") -> List[Aggreg
     from whatsthedamage.config.config import COST_OF_LIVING_CATEGORY_IDS
 
     # Track totals per month
-    month_totals: Dict[int, Tuple[DateField, float]] = {}
+    month_totals: dict[int, tuple[DateField, float]] = {}
 
     # Iterate through all aggregated rows
     for row in builder._aggregated_rows:
@@ -144,7 +141,7 @@ def create_cost_of_living_rows(builder: "AccountResponseBuilder") -> List[Aggreg
             total_amount=total,
             details=[],  # No detail rows for calculated category
             date_field=month_field,
-            is_calculated=True
+            is_calculated=True,
         )
         col_rows.append(col_row)
 

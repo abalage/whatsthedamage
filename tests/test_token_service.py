@@ -4,6 +4,7 @@ Tests token generation, hashing, and validation.
 """
 
 import pytest
+
 from whatsthedamage.services.token_service import TokenService
 
 
@@ -27,8 +28,9 @@ class TestTokenGeneration:
         token = token_service.generate_token()
         # Decode to check byte length
         import base64
+
         # URL-safe base64 may have padding removed
-        decoded = base64.urlsafe_b64decode(token + '===')
+        decoded = base64.urlsafe_b64decode(token + "===")
         # Should be at least 32 bytes (may be more due to padding)
         assert len(decoded) >= 32
 
@@ -36,7 +38,8 @@ class TestTokenGeneration:
         """Test that custom length tokens are generated."""
         token = token_service.generate_token(16)
         import base64
-        decoded = base64.urlsafe_b64decode(token + '===')
+
+        decoded = base64.urlsafe_b64decode(token + "===")
         assert len(decoded) >= 16
 
     def test_generate_token_minimum_length(self, token_service):
@@ -61,7 +64,7 @@ class TestTokenHashing:
         assert isinstance(hash, str)
         assert len(hash) == 64
         # Check it's hexadecimal
-        assert all(c in '0123456789abcdef' for c in hash)
+        assert all(c in "0123456789abcdef" for c in hash)
 
     def test_hash_token_empty_raises_error(self, token_service):
         """Test that hashing empty token raises ValueError."""
@@ -80,8 +83,6 @@ class TestTokenHashing:
         hash1 = token_service.hash_token("token_1")
         hash2 = token_service.hash_token("token_2")
         assert hash1 != hash2
-
-
 
 
 class TestTokenAndHashGeneration:

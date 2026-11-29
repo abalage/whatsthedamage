@@ -4,8 +4,10 @@ These models represent data that has both a display format (for UI) and a raw va
 (for processing/calculations). They are used throughout the application for amounts,
 dates, and other formatted data.
 """
+
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel, Field
-from typing import Union
 
 
 class DisplayRawField(BaseModel):
@@ -19,12 +21,15 @@ class DisplayRawField(BaseModel):
         display: The formatted string representation (e.g., "-1,234.56 HUF")
         raw: The raw numeric value (float or int)
     """
-    display: str = Field(
-        description="Formatted string representation of the value"
-    )
-    raw: Union[float, int] = Field(
-        description="Raw numeric value for calculations"
-    )
+
+    if TYPE_CHECKING:
+        # Narrow pydantic's Any-typed inherited fields so the dataclass_transform
+        # synthesized __init__ carries no explicit Any (mypy disallow_any_explicit).
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
+    display: str = Field(description="Formatted string representation of the value")
+    raw: float | int = Field(description="Raw numeric value for calculations")
 
 
 class DateField(BaseModel):
@@ -37,9 +42,10 @@ class DateField(BaseModel):
         display: The formatted date string (e.g., "January 2024", "2024-01-15")
         timestamp: Unix timestamp (seconds since epoch) for programmatic use
     """
-    display: str = Field(
-        description="Formatted date string for display"
-    )
-    timestamp: int = Field(
-        description="Unix timestamp in seconds"
-    )
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
+    display: str = Field(description="Formatted date string for display")
+    timestamp: int = Field(description="Unix timestamp in seconds")

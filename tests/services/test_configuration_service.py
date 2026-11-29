@@ -2,11 +2,11 @@
 
 import yaml
 
+from whatsthedamage.config.config import AppConfig, EnricherPatternSets
 from whatsthedamage.services.configuration_service import (
-    ConfigurationService,
     ConfigLoadResult,
+    ConfigurationService,
 )
-from whatsthedamage.config.config import AppConfig, CsvConfig, EnricherPatternSets
 
 
 class TestConfigLoadResult:
@@ -14,9 +14,7 @@ class TestConfigLoadResult:
 
     def test_success_result(self):
         """Test successful config load result."""
-        config = AppConfig(
-            enricher_pattern_sets=EnricherPatternSets(type={}, partner={})
-        )
+        config = AppConfig(enricher_pattern_sets=EnricherPatternSets(type={}, partner={}))
         result = ConfigLoadResult.success(config)
         assert result.config is not None
         assert result.validation_result.is_valid is True
@@ -47,12 +45,7 @@ class TestConfigurationService:
 
     def test_load_config_with_valid_file(self, tmp_path):
         """Test loading valid config file."""
-        config_data = {
-            "enricher_pattern_sets": {
-                "type": {"food": ["grocery", "restaurant"]},
-                "partner": {}
-            }
-        }
+        config_data = {"enricher_pattern_sets": {"type": {"food": ["grocery", "restaurant"]}, "partner": {}}}
         config_file = tmp_path / "config.yml"
         config_file.write_text(yaml.dump(config_data))
 
@@ -91,11 +84,7 @@ class TestConfigurationService:
 
         default_config.write_text("enricher_pattern_sets:\n  type: {}\n  partner: {}")
         service = ConfigurationService()
-        result = service.resolve_config_path(
-            "",
-            ml_enabled=False,
-            default_config_path=str(default_config)
-        )
+        result = service.resolve_config_path("", ml_enabled=False, default_config_path=str(default_config))
         assert result == str(default_config)
 
     def test_resolve_config_path_no_default_returns_none(self):
@@ -108,11 +97,7 @@ class TestConfigurationService:
         """Test resolve raises error when default not found."""
         service = ConfigurationService()
         try:
-            service.resolve_config_path(
-                "",
-                ml_enabled=False,
-                default_config_path="/nonexistent/config.yml"
-            )
+            service.resolve_config_path("", ml_enabled=False, default_config_path="/nonexistent/config.yml")
             assert False, "Should have raised ValueError"
         except ValueError as e:
             assert "Default config file not found" in str(e)

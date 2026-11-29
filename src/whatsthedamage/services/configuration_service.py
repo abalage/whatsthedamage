@@ -3,12 +3,13 @@
 This service centralizes configuration management to eliminate duplication
 between CLI, web routes, and API endpoints.
 """
-from typing import Optional
+
+import os
 from dataclasses import dataclass
 from pathlib import Path
-import os
 
-from whatsthedamage.config.config import AppConfig, load_config as _load_config_internal
+from whatsthedamage.config.config import AppConfig
+from whatsthedamage.config.config import load_config as _load_config_internal
 from whatsthedamage.utils.validation import ValidationResult
 
 
@@ -20,28 +21,19 @@ class ConfigLoadResult:
         config: The loaded configuration object (None if loading failed)
         validation_result: Result of validation
     """
-    config: Optional[AppConfig]
+
+    config: AppConfig | None
     validation_result: ValidationResult
 
     @classmethod
-    def success(cls, config: AppConfig) -> 'ConfigLoadResult':
+    def success(cls, config: AppConfig) -> "ConfigLoadResult":
         """Create a successful config load result."""
-        return cls(
-            config=config,
-            validation_result=ValidationResult.success()
-        )
+        return cls(config=config, validation_result=ValidationResult.success())
 
     @classmethod
-    def failure(
-        cls,
-        error_message: str,
-        error_code: str = 'CONFIG_LOAD_ERROR'
-    ) -> 'ConfigLoadResult':
+    def failure(cls, error_message: str, error_code: str = "CONFIG_LOAD_ERROR") -> "ConfigLoadResult":
         """Create a failed config load result."""
-        return cls(
-            config=None,
-            validation_result=ValidationResult.failure(error_message, error_code)
-        )
+        return cls(config=None, validation_result=ValidationResult.failure(error_message, error_code))
 
 
 class ConfigurationService:
@@ -53,9 +45,8 @@ class ConfigurationService:
 
     def __init__(self) -> None:
         """Initialize configuration service."""
-        pass
 
-    def load_config(self, file_path: Optional[str] = None) -> ConfigLoadResult:
+    def load_config(self, file_path: str | None = None) -> ConfigLoadResult:
         """Load configuration from file or use defaults.
 
         Args:
@@ -80,11 +71,8 @@ class ConfigurationService:
         return _load_config_internal(None)
 
     def resolve_config_path(
-        self,
-        user_path: Optional[str],
-        ml_enabled: bool,
-        default_config_path: Optional[str] = None
-    ) -> Optional[str]:
+        self, user_path: str | None, ml_enabled: bool, default_config_path: str | None = None
+    ) -> str | None:
         """Resolve configuration file path with fallback logic.
 
         Args:
@@ -115,7 +103,7 @@ class ConfigurationService:
             return default_config_path
 
         # Default config specified but not found
-        raise ValueError('Default config file not found. Please upload one.')
+        raise ValueError("Default config file not found. Please upload one.")
 
     def validate_config_path(self, file_path: str) -> ValidationResult:
         """Validate that a configuration file exists and is readable.
@@ -127,29 +115,19 @@ class ConfigurationService:
             ValidationResult indicating success or failure
         """
         if not file_path:
-            return ValidationResult.failure(
-                "Configuration file path is empty",
-                "EMPTY_CONFIG_PATH"
-            )
+            return ValidationResult.failure("Configuration file path is empty", "EMPTY_CONFIG_PATH")
 
         path = Path(file_path)
 
         if not path.exists():
-            return ValidationResult.failure(
-                f"Configuration file not found: {file_path}",
-                "CONFIG_FILE_NOT_FOUND"
-            )
+            return ValidationResult.failure(f"Configuration file not found: {file_path}", "CONFIG_FILE_NOT_FOUND")
 
         if not path.is_file():
-            return ValidationResult.failure(
-                f"Configuration path is not a file: {file_path}",
-                "CONFIG_PATH_NOT_FILE"
-            )
+            return ValidationResult.failure(f"Configuration path is not a file: {file_path}", "CONFIG_PATH_NOT_FILE")
 
         if not os.access(file_path, os.R_OK):
             return ValidationResult.failure(
-                f"Configuration file is not readable: {file_path}",
-                "CONFIG_FILE_NOT_READABLE"
+                f"Configuration file is not readable: {file_path}", "CONFIG_FILE_NOT_READABLE"
             )
 
         return ValidationResult.success()

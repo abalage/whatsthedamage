@@ -1,11 +1,14 @@
 """Tests for SessionService file cleanup functionality."""
 
-import pytest
-import tempfile
 import os
+import tempfile
 import time
+
+import pytest
 from flask import Flask, session
+
 from whatsthedamage.services.session_service import SessionService
+
 
 class TestSessionServiceFileCleanup:
     """Tests for SessionService file cleanup functionality."""
@@ -14,8 +17,8 @@ class TestSessionServiceFileCleanup:
     def app(self):
         """Create Flask app with test configuration."""
         app = Flask(__name__)
-        app.config['SECRET_KEY'] = 'test-secret-key'
-        app.config['TESTING'] = True
+        app.config["SECRET_KEY"] = "test-secret-key"
+        app.config["TESTING"] = True
         return app
 
     @pytest.fixture
@@ -34,7 +37,7 @@ class TestSessionServiceFileCleanup:
         with app.test_request_context():
             # Store a file with custom TTL
             file_path = os.path.join(temp_upload_folder, "test_file.csv")
-            with open(file_path, 'w') as f:
+            with open(file_path, "w") as f:
                 f.write("test content")
 
             session_service.store_uploaded_file_reference(file_path, ttl=300)
@@ -49,7 +52,7 @@ class TestSessionServiceFileCleanup:
         with app.test_request_context():
             # Store a file with default TTL
             file_path = os.path.join(temp_upload_folder, "test_file.csv")
-            with open(file_path, 'w') as f:
+            with open(file_path, "w") as f:
                 f.write("test content")
 
             session_service.store_uploaded_file_reference(file_path)
@@ -73,9 +76,9 @@ class TestSessionServiceFileCleanup:
             # Store multiple files
             file1 = os.path.join(temp_upload_folder, "file1.csv")
             file2 = os.path.join(temp_upload_folder, "file2.csv")
-            with open(file1, 'w') as f:
+            with open(file1, "w") as f:
                 f.write("content1")
-            with open(file2, 'w') as f:
+            with open(file2, "w") as f:
                 f.write("content2")
 
             session_service.store_uploaded_file_reference(file1, ttl=100)
@@ -93,9 +96,9 @@ class TestSessionServiceFileCleanup:
             # Store files with long TTL
             file1 = os.path.join(temp_upload_folder, "file1.csv")
             file2 = os.path.join(temp_upload_folder, "file2.csv")
-            with open(file1, 'w') as f:
+            with open(file1, "w") as f:
                 f.write("content1")
-            with open(file2, 'w') as f:
+            with open(file2, "w") as f:
                 f.write("content2")
 
             session_service.store_uploaded_file_reference(file1, ttl=300)
@@ -120,17 +123,14 @@ class TestSessionServiceFileCleanup:
             # Store files with short TTL (already expired)
             file1 = os.path.join(temp_upload_folder, "file1.csv")
             file2 = os.path.join(temp_upload_folder, "file2.csv")
-            with open(file1, 'w') as f:
+            with open(file1, "w") as f:
                 f.write("content1")
-            with open(file2, 'w') as f:
+            with open(file2, "w") as f:
                 f.write("content2")
 
             # Set expiry times in the past
             past_time = time.time() - 100  # 100 seconds ago
-            session[session_service.SESSION_KEY_UPLOADED_FILES] = {
-                file1: past_time,
-                file2: past_time
-            }
+            session[session_service.SESSION_KEY_UPLOADED_FILES] = {file1: past_time, file2: past_time}
 
             # Cleanup should remove expired files
             session_service.cleanup_expired_file_references(temp_upload_folder)
@@ -149,18 +149,15 @@ class TestSessionServiceFileCleanup:
             # Store files with different expiry times
             expired_file = os.path.join(temp_upload_folder, "expired.csv")
             valid_file = os.path.join(temp_upload_folder, "valid.csv")
-            with open(expired_file, 'w') as f:
+            with open(expired_file, "w") as f:
                 f.write("expired content")
-            with open(valid_file, 'w') as f:
+            with open(valid_file, "w") as f:
                 f.write("valid content")
 
             # Set mixed expiry times
             past_time = time.time() - 100  # Expired
             future_time = time.time() + 300  # Still valid
-            session[session_service.SESSION_KEY_UPLOADED_FILES] = {
-                expired_file: past_time,
-                valid_file: future_time
-            }
+            session[session_service.SESSION_KEY_UPLOADED_FILES] = {expired_file: past_time, valid_file: future_time}
 
             # Cleanup should only remove expired file
             session_service.cleanup_expired_file_references(temp_upload_folder)
@@ -181,9 +178,7 @@ class TestSessionServiceFileCleanup:
             # Store reference to non-existent file
             nonexistent_file = os.path.join(temp_upload_folder, "nonexistent.csv")
             past_time = time.time() - 100
-            session[session_service.SESSION_KEY_UPLOADED_FILES] = {
-                nonexistent_file: past_time
-            }
+            session[session_service.SESSION_KEY_UPLOADED_FILES] = {nonexistent_file: past_time}
 
             # Cleanup should not raise exception for non-existent file
             session_service.cleanup_expired_file_references(temp_upload_folder)
@@ -201,9 +196,7 @@ class TestSessionServiceFileCleanup:
 
             # Store directory with expired TTL
             past_time = time.time() - 100
-            session[session_service.SESSION_KEY_UPLOADED_FILES] = {
-                dir_path: past_time
-            }
+            session[session_service.SESSION_KEY_UPLOADED_FILES] = {dir_path: past_time}
 
             # Cleanup should handle directory removal
             session_service.cleanup_expired_file_references(temp_upload_folder)
@@ -220,7 +213,7 @@ class TestSessionServiceFileCleanup:
         with app.test_request_context():
             # Create a file and make it read-only
             readonly_file = os.path.join(temp_upload_folder, "readonly.csv")
-            with open(readonly_file, 'w') as f:
+            with open(readonly_file, "w") as f:
                 f.write("readonly content")
 
             # Set file to read-only (if platform supports it)
@@ -229,9 +222,7 @@ class TestSessionServiceFileCleanup:
 
                 # Store with expired TTL
                 past_time = time.time() - 100
-                session[session_service.SESSION_KEY_UPLOADED_FILES] = {
-                    readonly_file: past_time
-                }
+                session[session_service.SESSION_KEY_UPLOADED_FILES] = {readonly_file: past_time}
 
                 # Cleanup should handle permission error gracefully
                 session_service.cleanup_expired_file_references(temp_upload_folder)

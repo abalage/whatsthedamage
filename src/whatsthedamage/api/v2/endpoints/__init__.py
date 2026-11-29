@@ -14,19 +14,19 @@ from whatsthedamage.api.middleware import (
 )
 
 # Create parent Blueprint
-v2_bp = Blueprint('api_v2', __name__, url_prefix='/api/v2')
+v2_bp = Blueprint("api_v2", __name__, url_prefix="/api/v2")
 
 # Guard every v2 route with authentication and rate limiting;
 # reference-data routes listed in PUBLIC_V2_ROUTES stay public.
 register_api_middleware(v2_bp, PUBLIC_V2_ROUTES)
 
-from whatsthedamage.api.v2.endpoints.reference import reference_bp  # noqa: E402
-from whatsthedamage.api.v2.endpoints.processing_results import (  # noqa: E402
-    processing_results_bp
+from whatsthedamage.api.v2.endpoints.corrections import corrections_bp
+from whatsthedamage.api.v2.endpoints.processing_results import (
+    processing_results_bp,
 )
-from whatsthedamage.api.v2.endpoints.transactions import transactions_bp  # noqa: E402
-from whatsthedamage.api.v2.endpoints.corrections import corrections_bp  # noqa: E402
-from whatsthedamage.api.v2.endpoints.statistics import statistics_bp  # noqa: E402
+from whatsthedamage.api.v2.endpoints.reference import reference_bp
+from whatsthedamage.api.v2.endpoints.statistics import statistics_bp
+from whatsthedamage.api.v2.endpoints.transactions import transactions_bp
 
 v2_bp.register_blueprint(reference_bp)
 v2_bp.register_blueprint(processing_results_bp)

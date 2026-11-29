@@ -1,14 +1,15 @@
-from typing import Dict, List
-from whatsthedamage.models.domain.dt_models import TransactionDetail
-from whatsthedamage.models.domain.account import Account
-from whatsthedamage.config.config import get_category_display_name
+"""Printers that write categorized and training data to stderr."""
+
 import json
 import sys
 
+from whatsthedamage.config.config import get_category_display_name
+from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.dt_models import TransactionDetail
 
-def print_categorized_rows(responses_by_account: Dict[str, Account]) -> None:
-    """
-    Prints categorized rows from Account structures.
+
+def print_categorized_rows(responses_by_account: dict[str, Account]) -> None:
+    """Prints categorized rows from Account structures.
 
     Loops over accounts and prints separate sections with account headers.
     Extracts transaction data from AggregatedRow.details.
@@ -24,7 +25,7 @@ def print_categorized_rows(responses_by_account: Dict[str, Account]) -> None:
         print(f"\n=== Account: {account_id} ===", file=sys.stderr)
 
         # Group details by category display name
-        category_rows: Dict[str, List[TransactionDetail]] = {}
+        category_rows: dict[str, list[TransactionDetail]] = {}
         for agg_row in dt_response.data:
             category_display = get_category_display_name(agg_row.category_id)
             if category_display not in category_rows:
@@ -35,15 +36,23 @@ def print_categorized_rows(responses_by_account: Dict[str, Account]) -> None:
         for category_id in sorted(category_rows.keys()):
             print(f"\nCategory: {get_category_display_name(category_id)}", file=sys.stderr)
             # Sort by timestamp to keep ordering unambiguous across years
-            for transaction_detail in sorted(category_rows[category_id], key=lambda r: f"{getattr(r.date, 'timestamp', 0)}_{r.merchant}_{r.amount.raw}"):
+            for transaction_detail in sorted(
+                category_rows[category_id],
+                key=lambda r: f"{getattr(r.date, 'timestamp', 0)}_{r.merchant}_{r.amount.raw}",
+            ):
                 # Format similar to CsvRow repr output
-                print(f"TransactionDetail(date={transaction_detail.date.display}, amount={transaction_detail.amount.raw}, "
-                      f"merchant={transaction_detail.merchant}, currency={transaction_detail.currency}, notice={transaction_detail.notice})", file=sys.stderr)
+                print(
+                    f"TransactionDetail(date={transaction_detail.date.display}, "
+                    f"amount={transaction_detail.amount.raw}, "
+                    f"merchant={transaction_detail.merchant}, "
+                    f"currency={transaction_detail.currency}, "
+                    f"notice={transaction_detail.notice})",
+                    file=sys.stderr,
+                )
 
 
-def print_training_data(responses_by_account: Dict[str, Account]) -> None:
-    """
-    Prints training data from Account structures as JSON array to STDERR.
+def print_training_data(responses_by_account: dict[str, Account]) -> None:
+    """Prints training data from Account structures as JSON array to STDERR.
 
     Extracts transaction data from AggregatedRow.details and formats as JSON.
     Strips account field for ML model compatibility.
@@ -77,10 +86,10 @@ def print_training_data(responses_by_account: Dict[str, Account]) -> None:
     """
     all_rows = []
 
-    for account_id, dt_response in responses_by_account.items():
+    for dt_response in responses_by_account.values():
         for agg_row in dt_response.data:
             # Get display name for training data (ML training expects display names)
-            #category_display = get_category_display_name(agg_row.category_id)
+            # category_display = get_category_display_name(agg_row.category_id)
             for detail_row in agg_row.details:
                 # Build dict matching CsvRow format (strip account for ML compatibility)
                 row_dict = {

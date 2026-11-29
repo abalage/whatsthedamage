@@ -3,22 +3,31 @@
 This module provides utilities for creating test data structures
 that mimic real processing results.
 """
-from typing import Dict, List, Any, Optional
-from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, ProcessingResponse, StatisticalMetadata, DisplayRawField
-from whatsthedamage.models.domain.account import Account
-from datetime import datetime
+
 import uuid
+from datetime import datetime
+from typing import Any
+
+from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.dt_models import (
+    AggregatedRow,
+    DateField,
+    DisplayRawField,
+    ProcessingResponse,
+    StatisticalMetadata,
+)
+
 
 class DrilldownTestDataBuilder:
     """Builder for creating test data for DrilldownResponseService testing."""
 
     @staticmethod
     def create_aggregated_row(
-        row_id: Optional[str] = None,
+        row_id: str | None = None,
         category: str = "Grocery",
         amount: float = 100.00,
         timestamp: str = "1704067200",  # Jan 1, 2024
-        is_calculated: bool = False
+        is_calculated: bool = False,
     ) -> AggregatedRow:
         """Create a single AggregatedRow for testing.
 
@@ -37,19 +46,18 @@ class DrilldownTestDataBuilder:
             category_id=category,
             total=DisplayRawField(display=f"{amount:.2f}", raw=amount),
             date=DateField(
-                timestamp=int(timestamp),
-                display=datetime.fromtimestamp(int(timestamp)).strftime('%Y-%m-%d')
+                timestamp=int(timestamp), display=datetime.fromtimestamp(int(timestamp)).strftime("%Y-%m-%d")
             ),
             details=[],
-            is_calculated=is_calculated
+            is_calculated=is_calculated,
         )
 
     @staticmethod
     def create_datatables_response(
         account_number: str = "ACCT12345678",
-        categories: Optional[List[str]] = None,
-        months: Optional[List[str]] = None,
-        currency: str = "EUR"
+        categories: list[str] | None = None,
+        months: list[str] | None = None,
+        currency: str = "EUR",
     ) -> Account:
         """Create a Account with realistic test data.
 
@@ -68,25 +76,21 @@ class DrilldownTestDataBuilder:
         data = []
         for i, category in enumerate(categories):
             for month in months:
-                data.append(DrilldownTestDataBuilder.create_aggregated_row(
-                    category=category,
-                    amount=100.00 + i * 10,
-                    timestamp=month
-                ))
+                data.append(
+                    DrilldownTestDataBuilder.create_aggregated_row(
+                        category=category, amount=100.00 + i * 10, timestamp=month
+                    )
+                )
 
-        return Account(
-            id=account_number,
-            currency=currency,
-            data=data
-        )
+        return Account(id=account_number, currency=currency, data=data)
 
     @staticmethod
     def create_cached_response(
         result_id: str = "test123",
         account_number: str = "ACCT12345678",
-        categories: Optional[List[str]] = None,
-        months: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        categories: list[str] | None = None,
+        months: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Create a realistic cached processing response for testing.
 
         Args:
@@ -102,25 +106,21 @@ class DrilldownTestDataBuilder:
         months = months or ["1704067200", "1706745600"]  # Jan 2024, Feb 2024
 
         dt_response = DrilldownTestDataBuilder.create_datatables_response(
-            account_number=account_number,
-            categories=categories,
-            months=months
+            account_number=account_number, categories=categories, months=months
         )
 
         return {
-            'data': {
-                account_number: dt_response
-            },
-            'statistical_metadata': StatisticalMetadata(highlights=[]),
-            'result_id': result_id
+            "data": {account_number: dt_response},
+            "statistical_metadata": StatisticalMetadata(highlights=[]),
+            "result_id": result_id,
         }
 
     @staticmethod
     def create_processing_response(
         result_id: str = "test123",
         account_number: str = "ACCT12345678",
-        categories: Optional[List[str]] = None,
-        months: Optional[List[str]] = None
+        categories: list[str] | None = None,
+        months: list[str] | None = None,
     ) -> ProcessingResponse:
         """Create a ProcessingResponse object for testing.
 
@@ -134,26 +134,23 @@ class DrilldownTestDataBuilder:
             ProcessingResponse instance
         """
         cached_data = DrilldownTestDataBuilder.create_cached_response(
-            result_id=result_id,
-            account_number=account_number,
-            categories=categories,
-            months=months
+            result_id=result_id, account_number=account_number, categories=categories, months=months
         )
 
         return ProcessingResponse(
             result_id=result_id,
-            data={account_number: cached_data['data'][account_number]},
+            data={account_number: cached_data["data"][account_number]},
             metadata={},
-            statistical_metadata=cached_data['statistical_metadata']
+            statistical_metadata=cached_data["statistical_metadata"],
         )
 
     @staticmethod
     def create_id_mappings(
         result_id: str = "test123",
         account_number: str = "ACCT12345678",
-        categories: Optional[List[str]] = None,
-        months: Optional[List[str]] = None
-    ) -> Dict[str, str]:
+        categories: list[str] | None = None,
+        months: list[str] | None = None,
+    ) -> dict[str, str]:
         """Create ID mappings for testing.
 
         Args:
@@ -172,7 +169,6 @@ class DrilldownTestDataBuilder:
             # Account mappings
             f"account:{result_id}:account1": account_number,
             f"account_reverse:{result_id}:{account_number}": "account1",
-
             # Category mappings
             f"category_reverse:{result_id}:Grocery": "cat1",
             f"category_reverse:{result_id}:Vehicle": "cat2",
@@ -180,21 +176,17 @@ class DrilldownTestDataBuilder:
             f"category:{result_id}:cat1": "Grocery",
             f"category:{result_id}:cat2": "Vehicle",
             f"category:{result_id}:cat3": "Utility",
-
             # Month mappings
             "month_reverse:1704067200": "month1",
             "month_reverse:1706745600": "month2",
             "month:month1": "1704067200",
-            "month:month2": "1706745600"
+            "month:month2": "1706745600",
         }
 
         return mappings
 
     @staticmethod
-    def create_complete_test_setup(
-        result_id: str = "test123",
-        account_number: str = "ACCT12345678"
-    ) -> Dict[str, Any]:
+    def create_complete_test_setup(result_id: str = "test123", account_number: str = "ACCT12345678") -> dict[str, Any]:
         """Create a complete test setup with all required data.
 
         Args:
@@ -205,18 +197,13 @@ class DrilldownTestDataBuilder:
             Dictionary containing all test data components
         """
         return {
-            'id_mappings': DrilldownTestDataBuilder.create_id_mappings(
-                result_id=result_id,
-                account_number=account_number
+            "id_mappings": DrilldownTestDataBuilder.create_id_mappings(
+                result_id=result_id, account_number=account_number
             ),
-            'cache_data': {
+            "cache_data": {
                 result_id: DrilldownTestDataBuilder.create_processing_response(
-                    result_id=result_id,
-                    account_number=account_number
+                    result_id=result_id, account_number=account_number
                 )
             },
-            'formatting_results': {
-                'account_id': f"{account_number[:8]}-{account_number[8:16]}",
-                'highlights': {}
-            }
+            "formatting_results": {"account_id": f"{account_number[:8]}-{account_number[8:16]}", "highlights": {}},
         }

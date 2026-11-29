@@ -7,8 +7,11 @@ session; commit and rollback are controlled by the unit of work,
 making multi-entity writes atomic.
 """
 
+from collections.abc import Callable
 from types import TracebackType
-from typing import Any, Callable, Optional, Type
+from typing import Self
+
+from sqlalchemy.orm import Session as SqlAlchemySession
 
 from whatsthedamage.models.repositories.correction_repository import (
     SqlAlchemyCorrectionRepository,
@@ -43,7 +46,7 @@ class SqlAlchemyUnitOfWork:
     anywhere inside leaves no partial data behind.
     """
 
-    def __init__(self, session_factory: Any) -> None:
+    def __init__(self, session_factory: Callable[[], SqlAlchemySession]) -> None:
         """Initialize the unit of work.
 
         Args:
@@ -51,9 +54,9 @@ class SqlAlchemyUnitOfWork:
                 the same factory the repositories are built from.
         """
         self._session_factory = session_factory
-        self._session: Any = None
+        self._session: SqlAlchemySession | None = None
 
-    def __enter__(self) -> 'SqlAlchemyUnitOfWork':
+    def __enter__(self) -> Self:
         """Open the shared session and bind repositories to it.
 
         Returns:
@@ -63,25 +66,17 @@ class SqlAlchemyUnitOfWork:
         """
         session = self._session_factory()
         session.expire_on_commit = False
-        shared_factory: Callable[..., Any] = lambda: session
-        self.processing_results: SqlAlchemyProcessingResultRepository = (
-            SqlAlchemyProcessingResultRepository(shared_factory)
+        shared_factory: Callable[[], SqlAlchemySession] = lambda: session
+        self.processing_results: SqlAlchemyProcessingResultRepository = SqlAlchemyProcessingResultRepository(
+            shared_factory
         )
-        self.transactions: SqlAlchemyTransactionRepository = (
-            SqlAlchemyTransactionRepository(shared_factory)
+        self.transactions: SqlAlchemyTransactionRepository = SqlAlchemyTransactionRepository(shared_factory)
+        self.corrections: SqlAlchemyCorrectionRepository = SqlAlchemyCorrectionRepository(shared_factory)
+        self.shared_corrections: SqlAlchemySharedCorrectionRepository = SqlAlchemySharedCorrectionRepository(
+            shared_factory
         )
-        self.corrections: SqlAlchemyCorrectionRepository = (
-            SqlAlchemyCorrectionRepository(shared_factory)
-        )
-        self.shared_corrections: SqlAlchemySharedCorrectionRepository = (
-            SqlAlchemySharedCorrectionRepository(shared_factory)
-        )
-        self.sessions: SqlAlchemySessionRepository = (
-            SqlAlchemySessionRepository(shared_factory)
-        )
-        self.users: SqlAlchemyUserRepository = (
-            SqlAlchemyUserRepository(shared_factory)
-        )
+        self.sessions: SqlAlchemySessionRepository = SqlAlchemySessionRepository(shared_factory)
+        self.users: SqlAlchemyUserRepository = SqlAlchemyUserRepository(shared_factory)
         self._session = session
         return self
 
@@ -119,37 +114,19 @@ class SqlAlchemyUnitOfWork:
 
         counts: dict[str, int] = {}
         if revoke_shared_corrections:
-            counts['contributions_withdrawn'] = (
-                self.shared_corrections.withdraw_links_in_session(
-                    self._session, user_id
-                )
+            counts["contributions_withdrawn"] = self.shared_corrections.withdraw_links_in_session(
+                self._session, user_id
             )
         else:
-            counts['contribution_links_deleted'] = (
-                self.shared_corrections.delete_links_in_session(
-                    self._session, user_id
-                )
-            )
-        counts['transactions_deleted'] = (
-            self.transactions.delete_by_user_id_in_session(
+            counts["contribution_links_deleted"] = self.shared_corrections.delete_links_in_session(
                 self._session, user_id
             )
+        counts["transactions_deleted"] = self.transactions.delete_by_user_id_in_session(self._session, user_id)
+        counts["corrections_deleted"] = self.corrections.delete_by_user_id_in_session(self._session, user_id)
+        counts["processing_results_deleted"] = self.processing_results.delete_by_user_id_in_session(
+            self._session, user_id
         )
-        counts['corrections_deleted'] = (
-            self.corrections.delete_by_user_id_in_session(
-                self._session, user_id
-            )
-        )
-        counts['processing_results_deleted'] = (
-            self.processing_results.delete_by_user_id_in_session(
-                self._session, user_id
-            )
-        )
-        counts['sessions_revoked'] = (
-            self.sessions.revoke_by_user_id_in_session(
-                self._session, user_id
-            )
-        )
+        counts["sessions_revoked"] = self.sessions.revoke_by_user_id_in_session(self._session, user_id)
         self.users.delete_in_session(self._session, user_id)
         return counts
 
@@ -160,9 +137,9 @@ class SqlAlchemyUnitOfWork:
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        _exc_value: Optional[BaseException],
-        _traceback: Optional[TracebackType]
+        exc_type: type[BaseException] | None,
+        _exc_value: BaseException | None,
+        _traceback: TracebackType | None,
     ) -> None:
         """Roll back pending changes and release the shared session."""
         if self._session is None:

@@ -1,14 +1,15 @@
 """Tests for ValidationService."""
 
-import tempfile
 import os
+import tempfile
 from io import BytesIO
+
 from werkzeug.datastructures import FileStorage
 
 from whatsthedamage.services.validation_service import (
-    ValidationService,
-    ValidationResult,
     ValidationError,
+    ValidationResult,
+    ValidationService,
 )
 
 
@@ -26,10 +27,7 @@ class TestValidationResult:
     def test_validation_result_failure(self):
         """Test failed validation result."""
         result = ValidationResult(
-            is_valid=False,
-            error_message="Test error",
-            error_code="TEST_ERROR",
-            details={"key": "value"}
+            is_valid=False, error_message="Test error", error_code="TEST_ERROR", details={"key": "value"}
         )
         assert result.is_valid is False
         assert result.error_message == "Test error"
@@ -61,20 +59,14 @@ class TestFileUploadValidation:
     def test_validate_file_upload_success(self):
         """Test successful file upload validation."""
         service = ValidationService()
-        file = FileStorage(
-            stream=BytesIO(b"test content"),
-            filename="test.csv"
-        )
+        file = FileStorage(stream=BytesIO(b"test content"), filename="test.csv")
         result = service.validate_file_upload(file)
         assert result.is_valid is True
 
     def test_validate_file_upload_no_filename(self):
         """Test validation fails for missing filename."""
         service = ValidationService()
-        file = FileStorage(
-            stream=BytesIO(b"test"),
-            filename=""
-        )
+        file = FileStorage(stream=BytesIO(b"test"), filename="")
         result = service.validate_file_upload(file)
         assert result.is_valid is False
         assert result.error_code == "NO_FILE_SELECTED"
@@ -84,18 +76,10 @@ class TestFileUploadValidation:
         service = ValidationService()
 
         # Test various path traversal patterns
-        bad_filenames = [
-            "../etc/passwd",
-            "..\\windows\\system32",
-            "folder/file.csv",
-            "folder\\file.csv"
-        ]
+        bad_filenames = ["../etc/passwd", "..\\windows\\system32", "folder/file.csv", "folder\\file.csv"]
 
         for filename in bad_filenames:
-            file = FileStorage(
-                stream=BytesIO(b"test"),
-                filename=filename
-            )
+            file = FileStorage(stream=BytesIO(b"test"), filename=filename)
             result = service.validate_file_upload(file)
             assert result.is_valid is False
             assert result.error_code == "INVALID_FILENAME"
@@ -113,10 +97,7 @@ class TestFileUploadValidation:
         ]
 
         for filename in safe_filenames:
-            file = FileStorage(
-                stream=BytesIO(b"test"),
-                filename=filename
-            )
+            file = FileStorage(stream=BytesIO(b"test"), filename=filename)
             result = service.validate_file_upload(file)
             assert result.is_valid is True
 
@@ -129,7 +110,7 @@ class TestMimeTypeValidation:
         service = ValidationService()
 
         # Create a temporary CSV file
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f:
             f.write("header1,header2\n")
             f.write("value1,value2\n")
             temp_path = f.name
@@ -145,7 +126,7 @@ class TestMimeTypeValidation:
         service = ValidationService()
 
         # Create a temporary YAML file
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as f:
             f.write("csv:\n  delimiter: ','\n")
             temp_path = f.name
 
@@ -159,7 +140,7 @@ class TestMimeTypeValidation:
         """Test validation fails for non-existent file."""
         service = ValidationService()
 
-        result = service.validate_mime_type('/nonexistent/file.csv')
+        result = service.validate_mime_type("/nonexistent/file.csv")
         assert result.is_valid is False
         assert result.error_code == "FILE_NOT_FOUND"
 
@@ -168,7 +149,7 @@ class TestMimeTypeValidation:
         service = ValidationService()
 
         # Create a PDF file (or binary file)
-        with tempfile.NamedTemporaryFile(mode='wb', suffix='.pdf', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".pdf", delete=False) as f:
             f.write(b"%PDF-1.4\n")
             temp_path = f.name
 
@@ -187,39 +168,39 @@ class TestDateFormatValidation:
         """Test successful date format validation."""
         service = ValidationService()
 
-        result = service.validate_date_format('2024-01-15', '%Y-%m-%d')
+        result = service.validate_date_format("2024-01-15", "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_format_custom_format(self):
         """Test validation with custom date format."""
         service = ValidationService()
 
-        result = service.validate_date_format('2024.01.15', '%Y.%m.%d')
+        result = service.validate_date_format("2024.01.15", "%Y.%m.%d")
         assert result.is_valid is True
 
     def test_validate_date_format_invalid(self):
         """Test validation fails for invalid date format."""
         service = ValidationService()
 
-        result = service.validate_date_format('2024/01/15', '%Y-%m-%d')
+        result = service.validate_date_format("2024/01/15", "%Y-%m-%d")
         assert result.is_valid is False
         assert result.error_code == "INVALID_DATE_FORMAT"
         assert result.error_message is not None
-        assert '2024/01/15' in result.error_message
-        assert '%Y-%m-%d' in result.error_message
+        assert "2024/01/15" in result.error_message
+        assert "%Y-%m-%d" in result.error_message
 
     def test_validate_date_format_none(self):
         """Test validation succeeds for None date."""
         service = ValidationService()
 
-        result = service.validate_date_format(None, '%Y-%m-%d')
+        result = service.validate_date_format(None, "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_format_empty_string(self):
         """Test validation succeeds for empty date string."""
         service = ValidationService()
 
-        result = service.validate_date_format('', '%Y-%m-%d')
+        result = service.validate_date_format("", "%Y-%m-%d")
         assert result.is_valid is True
 
 
@@ -230,21 +211,21 @@ class TestDateRangeValidation:
         """Test successful date range validation."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024-01-01', '2024-12-31', '%Y-%m-%d')
+        result = service.validate_date_range("2024-01-01", "2024-12-31", "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_range_same_date(self):
         """Test date range validation allows same start and end date."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024-06-15', '2024-06-15', '%Y-%m-%d')
+        result = service.validate_date_range("2024-06-15", "2024-06-15", "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_range_invalid_order(self):
         """Test validation fails when start date is after end date."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024-12-31', '2024-01-01', '%Y-%m-%d')
+        result = service.validate_date_range("2024-12-31", "2024-01-01", "%Y-%m-%d")
         assert result.is_valid is False
         assert result.error_code == "INVALID_DATE_RANGE"
         assert result.error_message is not None
@@ -254,7 +235,7 @@ class TestDateRangeValidation:
         """Test validation fails for invalid start date format."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024/01/01', '2024-12-31', '%Y-%m-%d')
+        result = service.validate_date_range("2024/01/01", "2024-12-31", "%Y-%m-%d")
         assert result.is_valid is False
         assert result.error_code == "INVALID_DATE_FORMAT"
 
@@ -262,7 +243,7 @@ class TestDateRangeValidation:
         """Test validation fails for invalid end date format."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024-01-01', '2024/12/31', '%Y-%m-%d')
+        result = service.validate_date_range("2024-01-01", "2024/12/31", "%Y-%m-%d")
         assert result.is_valid is False
         assert result.error_code == "INVALID_DATE_FORMAT"
 
@@ -270,26 +251,26 @@ class TestDateRangeValidation:
         """Test date range validation succeeds when both dates are None."""
         service = ValidationService()
 
-        result = service.validate_date_range(None, None, '%Y-%m-%d')
+        result = service.validate_date_range(None, None, "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_range_only_start(self):
         """Test date range validation succeeds with only start date."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024-01-01', None, '%Y-%m-%d')
+        result = service.validate_date_range("2024-01-01", None, "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_range_only_end(self):
         """Test date range validation succeeds with only end date."""
         service = ValidationService()
 
-        result = service.validate_date_range(None, '2024-12-31', '%Y-%m-%d')
+        result = service.validate_date_range(None, "2024-12-31", "%Y-%m-%d")
         assert result.is_valid is True
 
     def test_validate_date_range_custom_format(self):
         """Test date range validation with custom format."""
         service = ValidationService()
 
-        result = service.validate_date_range('2024.01.01', '2024.12.31', '%Y.%m.%d')
+        result = service.validate_date_range("2024.01.01", "2024.12.31", "%Y.%m.%d")
         assert result.is_valid is True

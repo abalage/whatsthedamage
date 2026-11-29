@@ -1,8 +1,10 @@
 """
 Integration test to verify that the DataTables response has proper timestamps.
 """
+
 import pytest
-from whatsthedamage.config.config import AppContext, AppConfig, CsvConfig, EnricherPatternSets, AppArgs
+
+from whatsthedamage.config.config import AppArgs, AppConfig, AppContext, CsvConfig, EnricherPatternSets
 from whatsthedamage.models.domain.csv_row import CsvRow
 from whatsthedamage.models.domain.rows_processor import RowsProcessor
 
@@ -18,13 +20,10 @@ def app_context():
     )
 
     enricher_pattern_sets = EnricherPatternSets(
-        partner={"Groceries": ["TESCO", "Grocery Store"], "Transportation": ["Gas Station"]},
-        type={}
+        partner={"Groceries": ["TESCO", "Grocery Store"], "Transportation": ["Gas Station"]}, type={}
     )
 
-    app_config = AppConfig(
-        enricher_pattern_sets=enricher_pattern_sets
-    )
+    app_config = AppConfig(enricher_pattern_sets=enricher_pattern_sets)
 
     app_args = AppArgs(
         config="config.yml",
@@ -38,7 +37,7 @@ def app_context():
         filter=None,
         training_data=False,
         ml=False,
-        output="html"
+        output="html",
     )
 
     return AppContext(app_config, app_args, csv_config)
@@ -50,19 +49,31 @@ def csv_rows_with_months(mapping):
     return [
         CsvRow(
             {"date": "2025-01-15", "amount": "-50.0", "currency": "USD", "partner": "TESCO", "category": "Groceries"},
-            mapping
+            mapping,
         ),
         CsvRow(
-            {"date": "2025-01-20", "amount": "-30.0", "currency": "USD", "partner": "Gas Station", "category": "Transportation"},
-            mapping
+            {
+                "date": "2025-01-20",
+                "amount": "-30.0",
+                "currency": "USD",
+                "partner": "Gas Station",
+                "category": "Transportation",
+            },
+            mapping,
         ),
         CsvRow(
-            {"date": "2025-02-10", "amount": "-45.0", "currency": "USD", "partner": "Grocery Store", "category": "Groceries"},
-            mapping
+            {
+                "date": "2025-02-10",
+                "amount": "-45.0",
+                "currency": "USD",
+                "partner": "Grocery Store",
+                "category": "Groceries",
+            },
+            mapping,
         ),
         CsvRow(
             {"date": "2025-03-05", "amount": "-60.0", "currency": "USD", "partner": "TESCO", "category": "Groceries"},
-            mapping
+            mapping,
         ),
     ]
 

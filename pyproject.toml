@@ -20,7 +20,7 @@ classifiers=[
     'Operating System :: OS Independent',
 ]
 license = "GPL-3.0-or-later"
-requires-python = ">= 3.9"
+requires-python = ">= 3.11"
 dependencies = [
     "pandas==3.0.0",
     "pydantic==2.12.5",
@@ -119,7 +119,7 @@ known-first-party = ["whatsthedamage"]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "ANN", "D", "PLR2004"]
+"tests/**" = ["S101", "S105", "S106", "S107", "S108", "ANN", "D", "PLR2004"]
 "migrations/**" = ["D", "ANN"]
 
 [tool.ruff.lint.mccabe]

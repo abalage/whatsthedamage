@@ -13,8 +13,10 @@ Previous models that are now consolidated:
 - AccountResponse from dt_models.py
 - AccountDataResponse from api/responses.py
 """
+
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel, Field
-from typing import List, Dict, Any, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from whatsthedamage.models.domain.dt_models import AggregatedRow
@@ -52,16 +54,19 @@ class Account(BaseModel):
             metadata={'processed_at': '2025-01-01'}
         )
     """
+
+    if TYPE_CHECKING:
+        # Narrow pydantic's Any-typed inherited fields so the dataclass_transform
+        # synthesized __init__ carries no explicit Any (mypy disallow_any_explicit).
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     id: str = Field(description="Account identifier (raw account number)")
     name: str = Field(default="", description="Account display name")
     formatted_id: str = Field(default="", description="Formatted account ID for display")
     currency: str = Field(description="Account currency code")
-    data: List["AggregatedRow"] = Field(
-        default_factory=list,
-        description="Aggregated transaction data for this account"
+    data: list["AggregatedRow"] = Field(
+        default_factory=list, description="Aggregated transaction data for this account"
     )
     result_id: str = Field(default="", description="Processing result identifier")
-    metadata: Optional[Dict[str, Any]] = Field(
-        default=None,
-        description="Optional processing metadata"
-    )
+    metadata: dict[str, object] | None = Field(default=None, description="Optional processing metadata")

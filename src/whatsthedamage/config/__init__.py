@@ -6,6 +6,7 @@ that work both during development and after package installation.
 
 from pathlib import Path
 
+
 def get_config_file_path(filename: str) -> str:
     """Get the absolute path to a configuration file.
 
@@ -22,6 +23,7 @@ def get_config_file_path(filename: str) -> str:
     current_file_path = Path(__file__).parent
     return str(current_file_path / filename)
 
+
 # Canonical path constants
-DEFAULT_CONFIG_PATH = get_config_file_path('config.yml.default')
-DEFAULT_EXCLUSIONS_PATH = get_config_file_path('exclusions.json')
+DEFAULT_CONFIG_PATH = get_config_file_path("config.yml.default")
+DEFAULT_EXCLUSIONS_PATH = get_config_file_path("exclusions.json")

@@ -1,15 +1,15 @@
 """Tests for StatisticalAnalysisService and related algorithms."""
 
 import pytest
-from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
+
+from whatsthedamage.models.domain.dt_models import CellHighlight
 from whatsthedamage.models.domain.statistical_algorithms import (
     IQROutlierDetection,
     ParetoAnalysis,
-    StatisticalAlgorithm
+    StatisticalAlgorithm,
 )
-from whatsthedamage.services.statistical_analysis_service import AnalysisDirection
-from whatsthedamage.models.domain.dt_models import CellHighlight
-from typing import Dict
+from whatsthedamage.services.statistical_analysis_service import AnalysisDirection, StatisticalAnalysisService
+
 
 @pytest.fixture
 def summary_data_with_outliers():
@@ -22,7 +22,7 @@ def summary_data_with_outliers():
             "utility": 200.0,
             "transportation": 150.0,
             "dining_out": 300.0,
-            "other": 250.0
+            "other": 250.0,
         },
         "2023-02": {
             "grocery": 400.0,
@@ -31,7 +31,7 @@ def summary_data_with_outliers():
             "utility": 200.0,
             "transportation": 150.0,
             "dining_out": 200.0,
-            "other": 200.0
+            "other": 200.0,
         },
         "2023-03": {
             "grocery": 450.0,
@@ -40,7 +40,7 @@ def summary_data_with_outliers():
             "utility": 210.0,
             "transportation": 160.0,
             "dining_out": 220.0,
-            "other": 220.0
+            "other": 220.0,
         },
         "2023-04": {
             "grocery": 480.0,
@@ -49,7 +49,7 @@ def summary_data_with_outliers():
             "utility": 220.0,
             "transportation": 170.0,
             "dining_out": 230.0,
-            "other": 230.0
+            "other": 230.0,
         },
         "2023-05": {
             "grocery": 470.0,
@@ -58,9 +58,10 @@ def summary_data_with_outliers():
             "utility": 215.0,
             "transportation": 165.0,
             "dining_out": 225.0,
-            "other": 225.0
-        }
+            "other": 225.0,
+        },
     }
+
 
 class TestIQROutlierDetection:
     """Tests for IQROutlierDetection algorithm."""
@@ -92,9 +93,18 @@ class TestIQROutlierDetection:
         """Test data with lower outlier detection."""
         algorithm = IQROutlierDetection()
         # Data with one very low value: -100, 10, 20, 30, 40, 50, 60, 70, 80, 90
-        data = {"outlier": -100.0, "item1": 10.0, "item2": 20.0, "item3": 30.0,
-                "item4": 40.0, "item5": 50.0, "item6": 60.0, "item7": 70.0,
-                "item8": 80.0, "item9": 90.0}
+        data = {
+            "outlier": -100.0,
+            "item1": 10.0,
+            "item2": 20.0,
+            "item3": 30.0,
+            "item4": 40.0,
+            "item5": 50.0,
+            "item6": 60.0,
+            "item7": 70.0,
+            "item8": 80.0,
+            "item9": 90.0,
+        }
         result = algorithm.analyze(data)
         assert "outlier" in result
         assert result["outlier"] == "outlier"
@@ -103,9 +113,18 @@ class TestIQROutlierDetection:
         """Test data with upper outlier detection."""
         algorithm = IQROutlierDetection()
         # Data with one very high value: 10, 20, 30, 40, 50, 60, 70, 80, 90, 1000
-        data = {"item1": 10.0, "item2": 20.0, "item3": 30.0, "item4": 40.0,
-                "item5": 50.0, "item6": 60.0, "item7": 70.0, "item8": 80.0,
-                "item9": 90.0, "outlier": 1000.0}
+        data = {
+            "item1": 10.0,
+            "item2": 20.0,
+            "item3": 30.0,
+            "item4": 40.0,
+            "item5": 50.0,
+            "item6": 60.0,
+            "item7": 70.0,
+            "item8": 80.0,
+            "item9": 90.0,
+            "outlier": 1000.0,
+        }
         result = algorithm.analyze(data)
         assert "outlier" in result
         assert result["outlier"] == "outlier"
@@ -114,9 +133,19 @@ class TestIQROutlierDetection:
         """Test data with multiple outliers."""
         algorithm = IQROutlierDetection()
         # Data with multiple outliers: -100, 10, 20, 30, 40, 50, 60, 70, 80, 90, 1000
-        data = {"low_outlier": -100.0, "item1": 10.0, "item2": 20.0, "item3": 30.0,
-                "item4": 40.0, "item5": 50.0, "item6": 60.0, "item7": 70.0,
-                "item8": 80.0, "item9": 90.0, "high_outlier": 1000.0}
+        data = {
+            "low_outlier": -100.0,
+            "item1": 10.0,
+            "item2": 20.0,
+            "item3": 30.0,
+            "item4": 40.0,
+            "item5": 50.0,
+            "item6": 60.0,
+            "item7": 70.0,
+            "item8": 80.0,
+            "item9": 90.0,
+            "high_outlier": 1000.0,
+        }
         result = algorithm.analyze(data)
         assert "low_outlier" in result
         assert "high_outlier" in result
@@ -171,6 +200,7 @@ class TestIQROutlierDetection:
         algorithm.analyze(data)
         # Warning is logged, not printed to stdout - check that algorithm runs without error
         assert True  # Test that algorithm runs without error
+
 
 class TestParetoAnalysis:
     """Tests for ParetoAnalysis algorithm."""
@@ -256,6 +286,7 @@ class TestParetoAnalysis:
         result = algorithm.analyze(data)
         assert result == {}  # Total is zero, so return empty highlights
 
+
 class TestStatisticalAnalysisService:
     """Tests for StatisticalAnalysisService integration."""
 
@@ -293,23 +324,24 @@ class TestStatisticalAnalysisService:
                     "home_maintenance": 1000.0,  # Should be outlier
                     "entertainment_and_leisure": 100.0,
                     "utility": 200.0,
-                    "transportation": 150.0
+                    "transportation": 150.0,
                 },
                 "2023-02": {
                     "grocery": 400.0,
                     "utility": 200.0,
                     "entertainment_and_leisure": 50.0,
-                    "transportation": 150.0
-                }
+                    "transportation": 150.0,
+                },
             },
             currency="USD",
-            account_id="test"
+            account_id="test",
         )
 
         # Create mock Account with UUIDs for testing
-        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
-        from whatsthedamage.models.domain.account import Account
         import uuid
+
+        from whatsthedamage.models.domain.account import Account
+        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
 
         # Create mock rows with UUIDs
         rows = []
@@ -320,7 +352,7 @@ class TestStatisticalAnalysisService:
                     category_id=category,
                     total=DisplayRawField(display=f"{amount:.2f}", raw=amount),
                     date=DateField(display=month, timestamp=0),
-                    details=[]
+                    details=[],
                 )
                 rows.append(row)
 
@@ -334,11 +366,12 @@ class TestStatisticalAnalysisService:
 
         # Check that we have highlights with valid UUIDs
         for highlight in highlights:
-            assert hasattr(highlight, 'row_id')
-            assert not hasattr(highlight, 'row')
-            assert not hasattr(highlight, 'column')
+            assert hasattr(highlight, "row_id")
+            assert not hasattr(highlight, "row")
+            assert not hasattr(highlight, "column")
             # Verify it's a valid UUID
             import uuid as uuid_lib
+
             uuid_lib.UUID(highlight.row_id)  # Will raise ValueError if not valid
 
     def test_get_highlights_with_rows_direction(self):
@@ -355,38 +388,39 @@ class TestStatisticalAnalysisService:
                     "home_maintenance": 1000.0,
                     "entertainment_and_leisure": 100.0,
                     "utility": 200.0,
-                    "transportation": 150.0
+                    "transportation": 150.0,
                 },
                 "2023-02": {
                     "grocery": 400.0,
                     "home_maintenance": 900.0,
                     "utility": 200.0,
                     "entertainment_and_leisure": 50.0,
-                    "transportation": 150.0
+                    "transportation": 150.0,
                 },
                 "2023-03": {
                     "grocery": 1500.0,  # Should be outlier for Grocery category
                     "home_maintenance": 1100.0,
                     "utility": 250.0,
                     "entertainment_and_leisure": 75.0,
-                    "transportation": 160.0
+                    "transportation": 160.0,
                 },
                 "2023-04": {
                     "grocery": 600.0,
                     "home_maintenance": 950.0,
                     "utility": 220.0,
                     "entertainment_and_leisure": 80.0,
-                    "transportation": 140.0
-                }
+                    "transportation": 140.0,
+                },
             },
             currency="USD",
-            account_id="test"
+            account_id="test",
         )
 
         # Create mock Account with UUIDs for testing
-        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
-        from whatsthedamage.models.domain.account import Account
         import uuid
+
+        from whatsthedamage.models.domain.account import Account
+        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
 
         # Create mock rows with UUIDs
         rows = []
@@ -397,7 +431,7 @@ class TestStatisticalAnalysisService:
                     category_id=category,
                     total=DisplayRawField(display=f"{amount:.2f}", raw=amount),
                     date=DateField(display=month, timestamp=0),
-                    details=[]
+                    details=[],
                 )
                 rows.append(row)
 
@@ -411,11 +445,12 @@ class TestStatisticalAnalysisService:
 
         # Check that we have highlights with valid UUIDs
         for highlight in highlights:
-            assert hasattr(highlight, 'row_id')
-            assert not hasattr(highlight, 'row')
-            assert not hasattr(highlight, 'column')
+            assert hasattr(highlight, "row_id")
+            assert not hasattr(highlight, "row")
+            assert not hasattr(highlight, "column")
             # Verify it's a valid UUID
             import uuid as uuid_lib
+
             uuid_lib.UUID(highlight.row_id)  # Will raise ValueError if not valid
 
     def test_get_highlights_with_runtime_algorithm_selection(self, summary_data_with_outliers):
@@ -425,16 +460,13 @@ class TestStatisticalAnalysisService:
         # Wrap summary data in SummaryData object
         from whatsthedamage.models.domain.dt_models import SummaryData
 
-        summary = SummaryData(
-            summary=summary_data_with_outliers,
-            currency="USD",
-            account_id="test"
-        )
+        summary = SummaryData(summary=summary_data_with_outliers, currency="USD", account_id="test")
 
         # Create mock Account with UUIDs for testing
-        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
-        from whatsthedamage.models.domain.account import Account
         import uuid
+
+        from whatsthedamage.models.domain.account import Account
+        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
 
         # Create mock rows with UUIDs
         rows = []
@@ -445,22 +477,28 @@ class TestStatisticalAnalysisService:
                     category_id=category,
                     total=DisplayRawField(display=f"{amount:.2f}", raw=amount),
                     date=DateField(display=month, timestamp=0),
-                    details=[]
+                    details=[],
                 )
                 rows.append(row)
 
         dt_response = Account(id="test", data=rows, currency="USD")
 
         # Test with only IQR algorithm (explicitly use COLUMNS to override IQR's default)
-        highlights_iqr = service.get_highlights(summary, AnalysisDirection.COLUMNS, algorithms=["iqr"], dt_response=dt_response)
+        highlights_iqr = service.get_highlights(
+            summary, AnalysisDirection.COLUMNS, algorithms=["iqr"], dt_response=dt_response
+        )
         assert len(highlights_iqr) > 0
 
         # Test with only Pareto algorithm (explicitly use COLUMNS to match Pareto's default)
-        highlights_pareto = service.get_highlights(summary, AnalysisDirection.COLUMNS, algorithms=["pareto"], dt_response=dt_response)
+        highlights_pareto = service.get_highlights(
+            summary, AnalysisDirection.COLUMNS, algorithms=["pareto"], dt_response=dt_response
+        )
         assert len(highlights_pareto) > 0
 
         # Test with both algorithms
-        highlights_both = service.get_highlights(summary, AnalysisDirection.COLUMNS, algorithms=["iqr", "pareto"], dt_response=dt_response)
+        highlights_both = service.get_highlights(
+            summary, AnalysisDirection.COLUMNS, algorithms=["iqr", "pareto"], dt_response=dt_response
+        )
         assert len(highlights_both) > 0
 
     def test_data_transformation_for_columns_direction(self):
@@ -470,12 +508,9 @@ class TestStatisticalAnalysisService:
         from whatsthedamage.models.domain.dt_models import SummaryData
 
         summary = SummaryData(
-            summary={
-                "month1": {"cat1": 100.0, "cat2": 200.0},
-                "month2": {"cat1": 150.0, "cat3": 300.0}
-            },
+            summary={"month1": {"cat1": 100.0, "cat2": 200.0}, "month2": {"cat1": 150.0, "cat3": 300.0}},
             currency="USD",
-            account_id="test"
+            account_id="test",
         )
 
         transformed = service._transform_data_for_analysis(summary, AnalysisDirection.COLUMNS)
@@ -490,12 +525,9 @@ class TestStatisticalAnalysisService:
         from whatsthedamage.models.domain.dt_models import SummaryData
 
         summary = SummaryData(
-            summary={
-                "month1": {"cat1": 100.0, "cat2": 200.0},
-                "month2": {"cat1": 150.0, "cat3": 300.0}
-            },
+            summary={"month1": {"cat1": 100.0, "cat2": 200.0}, "month2": {"cat1": 150.0, "cat3": 300.0}},
             currency="USD",
-            account_id="test"
+            account_id="test",
         )
 
         transformed = service._transform_data_for_analysis(summary, AnalysisDirection.ROWS)
@@ -508,6 +540,7 @@ class TestStatisticalAnalysisService:
         """Test get_highlights with empty summary."""
         service = StatisticalAnalysisService()
         from whatsthedamage.models.domain.dt_models import SummaryData
+
         summary = SummaryData(summary={}, currency="USD", account_id="test")
         highlights = service.get_highlights(summary)
         assert highlights == []
@@ -516,28 +549,25 @@ class TestStatisticalAnalysisService:
         """Test get_highlights when no highlights are detected."""
         service = StatisticalAnalysisService(enabled_algorithms=["iqr"])
         from whatsthedamage.models.domain.dt_models import SummaryData
+
         summary = SummaryData(
-            summary={
-                "2023-01": {
-                    "grocery": 100.0,
-                    "entertainment_and_leisure": 100.0,
-                    "utility": 100.0
-                }
-            },
+            summary={"2023-01": {"grocery": 100.0, "entertainment_and_leisure": 100.0, "utility": 100.0}},
             currency="USD",
-            account_id="test"
+            account_id="test",
         )
         highlights = service.get_highlights(summary)
         assert highlights == []
+
 
 class TestStatisticalAlgorithmIntegration:
     """Integration tests for statistical algorithms."""
 
     def test_algorithm_strategy_pattern(self):
         """Test that algorithms follow the strategy pattern correctly."""
+
         # Create a mock algorithm
         class MockAlgorithm(StatisticalAlgorithm):
-            def analyze(self, data: Dict[str, float]) -> Dict[str, str]:
+            def analyze(self, data: dict[str, float]) -> dict[str, str]:
                 return {"mock_item": "mock_highlight"}
 
         # Test that it can be used with the service
@@ -549,16 +579,14 @@ class TestStatisticalAlgorithmIntegration:
         data = {"mock_item": 100.0, "other": 50.0}
         # Use get_highlights with a simple summary structure
         from whatsthedamage.models.domain.dt_models import SummaryData
-        summary = SummaryData(
-            summary={"month1": data},
-            currency="USD",
-            account_id="test"
-        )
+
+        summary = SummaryData(summary={"month1": data}, currency="USD", account_id="test")
 
         # Create mock Account with UUIDs for testing
-        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
-        from whatsthedamage.models.domain.account import Account
         import uuid
+
+        from whatsthedamage.models.domain.account import Account
+        from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
 
         # Create mock rows with UUIDs
         rows = []
@@ -569,7 +597,7 @@ class TestStatisticalAlgorithmIntegration:
                     category_id=category,
                     total=DisplayRawField(display=f"{amount:.2f}", raw=amount),
                     date=DateField(display=month, timestamp=0),
-                    details=[]
+                    details=[],
                 )
                 rows.append(row)
 
@@ -579,7 +607,7 @@ class TestStatisticalAlgorithmIntegration:
 
         assert len(highlights) == 1
         # In UUID-based system, row_id is a UUID, not the algorithm's key
-        assert hasattr(highlights[0], 'row_id')
-        assert not hasattr(highlights[0], 'row')
-        assert not hasattr(highlights[0], 'column')
+        assert hasattr(highlights[0], "row_id")
+        assert not hasattr(highlights[0], "row")
+        assert not hasattr(highlights[0], "column")
         assert highlights[0].highlight_types == ["mock_highlight"]

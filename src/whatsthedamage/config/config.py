@@ -1,17 +1,23 @@
-'''
+"""Application configuration.
+
 The configuration is coming from two directions:
 1. arguments passed to the main method (AppArgs object)
 2. read from a configuration file (AppConfig object).
-'''
-from typing import List, Dict, Optional, Any
+"""
+
+import sys
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 import yaml
-from pydantic import BaseModel, ValidationError, Field
+from pydantic import BaseModel, Field, ValidationError
+
 from whatsthedamage.config import DEFAULT_CONFIG_PATH
 from whatsthedamage.config.ml_config import MLConfig
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
 
 @dataclass
 class AppArgs:
@@ -20,6 +26,7 @@ class AppArgs:
     Replaces the original TypedDict with a more flexible dataclass
     that supports methods and better IDE integration.
     """
+
     config: str
     filename: str
     category_id: str
@@ -31,32 +38,49 @@ class AppArgs:
     log_level: str = "WARN"
     log_output: str = "stdout"
     log_format: str = "text"
-    end_date: Optional[str] = None
-    filter: Optional[str] = None
-    output: Optional[str] = None
-    start_date: Optional[str] = None
-    csv_profile: Optional[str] = None
+    end_date: str | None = None
+    filter: str | None = None
+    output: str | None = None
+    start_date: str | None = None
+    csv_profile: str | None = None
     list_csv_profiles: bool = False
 
+
 class CsvConfig(BaseModel):
+    """CSV parsing configuration (dialect, delimiter, attribute mapping)."""
+
+    if TYPE_CHECKING:
+        # Narrow pydantic's Any-typed inherited fields so the dataclass_transform
+        # synthesized __init__ carries no explicit Any (mypy disallow_any_explicit).
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     dialect: str = Field(default="excel-tab")
     delimiter: str = Field(default="\t")
     date_attribute_format: str = Field(default="%Y.%m.%d")
-    attribute_mapping: Dict[str, str] = Field(default_factory=lambda: {
-        "date": "könyvelés dátuma",
-        "type": "típus",
-        "partner": "partner elnevezése",
-        "amount": "összeg",
-        "currency": "összeg devizaneme",
-        "account": "könyvelési számla",
-        "notice": "közlemény"
-    })
+    attribute_mapping: dict[str, str] = Field(
+        default_factory=lambda: {
+            "date": "könyvelés dátuma",
+            "type": "típus",
+            "partner": "partner elnevezése",
+            "amount": "összeg",
+            "currency": "összeg devizaneme",
+            "account": "könyvelési számla",
+            "notice": "közlemény",
+        }
+    )
 
 
 class CategoryDefinition(BaseModel):
+    """Definition of a transaction category (id, name, patterns)."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     id: str
     default_name: str
-    patterns: List[str]
+    patterns: list[str]
     calculated: bool = False
 
 
@@ -66,7 +90,9 @@ AVAILABLE_CATEGORIES = [
     CategoryDefinition(id="cost_of_living", default_name="Cost of Living", patterns=[], calculated=True),
     CategoryDefinition(id="deposit", default_name="Deposit", patterns=[]),
     CategoryDefinition(id="dining_out", default_name="Dining Out", patterns=[]),
-    CategoryDefinition(id="electronics_digital_services", default_name="Electronics and Digital Services", patterns=[]),
+    CategoryDefinition(
+        id="electronics_digital_services", default_name="Electronics and Digital Services", patterns=[]
+    ),
     CategoryDefinition(id="entertainment_and_leisure", default_name="Entertainment and Leisure", patterns=[]),
     CategoryDefinition(id="fee", default_name="Fee", patterns=[]),
     CategoryDefinition(id="grocery", default_name="Grocery", patterns=[]),
@@ -87,47 +113,52 @@ AVAILABLE_CATEGORIES = [
 
 # Default categories that constitute Cost of Living
 # These are category IDs (lowercase, underscores)
-COST_OF_LIVING_CATEGORY_IDS = [
-    "grocery",
-    "loan",
-    "transportation",
-    "utility",
-    "payment",
-    "fee",
-    "health"
-]
+COST_OF_LIVING_CATEGORY_IDS = ["grocery", "loan", "transportation", "utility", "payment", "fee", "health"]
+
 
 class EnricherPatternSets(BaseModel):
-    type: Dict[str, List[str]] = Field(default_factory=dict)
-    partner: Dict[str, List[str]] = Field(default_factory=dict)
+    """Regex pattern sets used by the enricher for type and partner fields."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
+    type: dict[str, list[str]] = Field(default_factory=dict)
+    partner: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class AppConfig(BaseModel):
+    """Application configuration loaded from the YAML config file."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     enricher_pattern_sets: EnricherPatternSets
-    text_cleaning: Optional[Dict[str, Any]] = Field(default_factory=dict)
-    enabled_statistical_algorithms: List[str] = Field(default_factory=lambda: ['iqr', 'pareto'])
+    text_cleaning: dict[str, object] | None = Field(default_factory=dict)
+    enabled_statistical_algorithms: list[str] = Field(default_factory=lambda: ["iqr", "pareto"])
     cache_ttl: int = Field(default=1800)  # 30 minutes in seconds
     ml_config: MLConfig = Field(default_factory=MLConfig)  # ML configuration including confidence threshold
 
 
 class AppContext:
-    """
-    AppContext encapsulates the application configuration, CSV configuration, and arguments.
+    """AppContext encapsulates the application configuration, CSV configuration, and arguments.
 
     Attributes:
         config (AppConfig): The application configuration.
         csv_config (CsvConfig): The CSV parsing configuration (from profile or config file).
         args (AppArgs): The application arguments.
     """
+
     def __init__(self, config: AppConfig, args: AppArgs, csv_config: CsvConfig):
+        """Initialize the application context with config, args, and CSV config."""
         self.config: AppConfig = config
         self.args: AppArgs = args
         self.csv_config: CsvConfig = csv_config
 
 
 def load_config(config_path: str | None) -> AppConfig:
-    """
-    Load the application configuration from a YAML file.
+    """Load the application configuration from a YAML file.
 
     :param config_path: Path to the YAML configuration file.
     :return: An AppConfig object.
@@ -136,25 +167,25 @@ def load_config(config_path: str | None) -> AppConfig:
         logger.info("No configuration file provided, loading default config from %s", DEFAULT_CONFIG_PATH)
         config_path = DEFAULT_CONFIG_PATH
     try:
-        with open(config_path, 'r', encoding='utf-8') as file:
+        with open(config_path, "r", encoding="utf-8") as file:
             config_data = yaml.safe_load(file)
             config = AppConfig(**config_data)
         return config
     except yaml.YAMLError as e:
         logger.error(f"Configuration file '{config_path}' is not a valid YAML: {e}")
-        exit(1)
+        sys.exit(1)
     except ValidationError as e:
         logger.error(f"Configuration validation error: {e}")
-        exit(1)
+        sys.exit(1)
     except ValueError as e:
         logger.error(f"Configuration error: {e}")
-        exit(1)
+        sys.exit(1)
     except FileNotFoundError:
         logger.error(f"Configuration file '{config_path}' not found")
-        exit(1)
+        sys.exit(1)
 
 
-def get_assignable_categories() -> List[CategoryDefinition]:
+def get_assignable_categories() -> list[CategoryDefinition]:
     """Get categories that can be assigned to a transaction.
 
     Excludes calculated categories (Balance, Cost of Living, Total
@@ -167,7 +198,7 @@ def get_assignable_categories() -> List[CategoryDefinition]:
     return [cat for cat in AVAILABLE_CATEGORIES if not cat.calculated]
 
 
-def get_category_by_id(category_id: str) -> Optional[CategoryDefinition]:
+def get_category_by_id(category_id: str) -> CategoryDefinition | None:
     """Get CategoryDefinition by ID.
 
     Args:

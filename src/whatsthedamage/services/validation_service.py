@@ -3,17 +3,19 @@
 This service centralizes validation logic used in file upload handling to
 eliminate duplication between web routes and API endpoints.
 """
-from typing import Optional, Set, TYPE_CHECKING
-from datetime import datetime
-import magic
-import os
 
-from whatsthedamage.utils.validation import ValidationResult, ValidationError
+import os
+from datetime import datetime
+from typing import TYPE_CHECKING, ClassVar
+
+import magic
+
+from whatsthedamage.utils.validation import ValidationError, ValidationResult
 
 if TYPE_CHECKING:
     from werkzeug.datastructures import FileStorage
 
-__all__ = ['ValidationService', 'ValidationResult', 'ValidationError']
+__all__ = ["ValidationError", "ValidationResult", "ValidationService"]
 
 
 class ValidationService:
@@ -27,14 +29,9 @@ class ValidationService:
 
     # CSV files can be text/csv or text/plain (due to encoding edge cases)
     # Config files can be YAML or plain text
-    ALLOWED_MIME_TYPES: Set[str] = {
-        'text/csv',
-        'text/plain',
-        'application/x-yaml',
-        'text/yaml'
-    }
+    ALLOWED_MIME_TYPES: ClassVar[set[str]] = {"text/csv", "text/plain", "application/x-yaml", "text/yaml"}
 
-    def __init__(self, allowed_mime_types: Optional[Set[str]] = None):
+    def __init__(self, allowed_mime_types: set[str] | None = None):
         """Initialize validation service.
 
         Args:
@@ -52,17 +49,11 @@ class ValidationService:
             ValidationResult indicating success or failure
         """
         if not file.filename:
-            return ValidationResult.failure(
-                error_message="No file selected",
-                error_code="NO_FILE_SELECTED"
-            )
+            return ValidationResult.failure(error_message="No file selected", error_code="NO_FILE_SELECTED")
 
         filename = file.filename.strip()
-        if not filename or '..' in filename or '/' in filename or '\\' in filename:
-            return ValidationResult.failure(
-                error_message="Invalid filename",
-                error_code="INVALID_FILENAME"
-            )
+        if not filename or ".." in filename or "/" in filename or "\\" in filename:
+            return ValidationResult.failure(error_message="Invalid filename", error_code="INVALID_FILENAME")
 
         return ValidationResult.success()
 
@@ -80,10 +71,7 @@ class ValidationService:
             ValidationResult indicating success or failure
         """
         if not os.path.exists(file_path):
-            return ValidationResult.failure(
-                error_message="File not found",
-                error_code="FILE_NOT_FOUND"
-            )
+            return ValidationResult.failure(error_message="File not found", error_code="FILE_NOT_FOUND")
 
         try:
             mime = magic.Magic(mime=True)
@@ -92,17 +80,16 @@ class ValidationService:
             if detected_mime not in self._allowed_mime_types:
                 return ValidationResult.failure(
                     error_message="Invalid file type. Only CSV and YAML files are allowed.",
-                    error_code="INVALID_FILE_TYPE"
+                    error_code="INVALID_FILE_TYPE",
                 )
 
             return ValidationResult.success()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - report any validation failure as a ValidationResult
             return ValidationResult.failure(
-                error_message=f"Failed to validate file: {str(e)}",
-                error_code="VALIDATION_FAILED"
+                error_message=f"Failed to validate file: {e!s}", error_code="VALIDATION_FAILED"
             )
 
-    def validate_date_format(self, date_str: Optional[str], date_format: str) -> ValidationResult:
+    def validate_date_format(self, date_str: str | None, date_format: str) -> ValidationResult:
         """Validate a date string against a format.
 
         Args:
@@ -122,15 +109,10 @@ class ValidationService:
             return ValidationResult.failure(
                 error_message=f"Date '{date_str}' must be in {date_format} format",
                 error_code="INVALID_DATE_FORMAT",
-                details={"date": date_str, "expected_format": date_format}
+                details={"date": date_str, "expected_format": date_format},
             )
 
-    def validate_date_range(
-        self,
-        start_date: Optional[str],
-        end_date: Optional[str],
-        date_format: str
-    ) -> ValidationResult:
+    def validate_date_range(self, start_date: str | None, end_date: str | None, date_format: str) -> ValidationResult:
         """Validate that start_date is before or equal to end_date.
 
         Also validates that both dates are in the correct format.
@@ -165,12 +147,11 @@ class ValidationService:
                 return ValidationResult.failure(
                     error_message="Start date must be before or equal to end date",
                     error_code="INVALID_DATE_RANGE",
-                    details={"start_date": start_date, "end_date": end_date}
+                    details={"start_date": start_date, "end_date": end_date},
                 )
 
             return ValidationResult.success()
         except ValueError as e:
             return ValidationResult.failure(
-                error_message=f"Invalid date format: {str(e)}",
-                error_code="INVALID_DATE_FORMAT"
+                error_message=f"Invalid date format: {e!s}", error_code="INVALID_DATE_FORMAT"
             )

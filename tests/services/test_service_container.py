@@ -6,13 +6,14 @@ ensuring proper dependency injection for all services.
 
 import pytest
 from flask import Flask
-from whatsthedamage.services.service_container import create_service_container, ServiceContainer
-from whatsthedamage.services.processing_service import ProcessingService
-from whatsthedamage.services.configuration_service import ConfigurationService
+
 from whatsthedamage.services.cache_service import CacheService
-from whatsthedamage.services.id_mapping_service import IdMappingService
+from whatsthedamage.services.configuration_service import ConfigurationService
 from whatsthedamage.services.drilldown_response_service import DrilldownResponseService
+from whatsthedamage.services.id_mapping_service import IdMappingService
+from whatsthedamage.services.processing_service import ProcessingService
 from whatsthedamage.services.response_formatting_service import ResponseFormattingService
+from whatsthedamage.services.service_container import ServiceContainer, create_service_container
 
 
 @pytest.fixture
@@ -27,11 +28,14 @@ def test_create_service_container() -> None:
     assert isinstance(container, ServiceContainer)
 
 
-@pytest.mark.parametrize("service_name,expected_type", [
-    ("processing_service", ProcessingService),
-    ("configuration_service", ConfigurationService),
-    ("response_formatting_service", ResponseFormattingService)
-])
+@pytest.mark.parametrize(
+    "service_name,expected_type",
+    [
+        ("processing_service", ProcessingService),
+        ("configuration_service", ConfigurationService),
+        ("response_formatting_service", ResponseFormattingService),
+    ],
+)
 def test_container_creates_and_caches_services(
     container: ServiceContainer, service_name: str, expected_type: type
 ) -> None:
@@ -46,10 +50,13 @@ def test_container_creates_and_caches_services(
     assert getattr(container, service_name) is service
 
 
-@pytest.mark.parametrize("service_with_dep,dependency_service", [
-    ("processing_service", "configuration_service"),
-    ("response_formatting_service", "statistical_analysis_service"),
-])
+@pytest.mark.parametrize(
+    "service_with_dep,dependency_service",
+    [
+        ("processing_service", "configuration_service"),
+        ("response_formatting_service", "statistical_analysis_service"),
+    ],
+)
 def test_services_receive_dependencies(
     container: ServiceContainer, service_with_dep: str, dependency_service: str
 ) -> None:
@@ -76,7 +83,7 @@ def test_lazy_initialization(container: ServiceContainer) -> None:
     # Now response formatting service and its dependencies should be in the cache
     # ResponseFormattingService depends on StatisticalAnalysisService, which depends on ConfigurationService
     assert len(container._services) == 3
-    assert 'ResponseFormattingService' in str(list(container._services.keys())[2])
+    assert "ResponseFormattingService" in str(list(container._services.keys())[2])
 
     # Configuration service is already in cache (dependency of response formatting service)
     config_service = container.configuration_service

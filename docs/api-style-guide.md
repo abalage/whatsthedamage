@@ -143,21 +143,15 @@ For consistency across new API endpoints, the **recommended** approach is to use
 ```python
 from whatsthedamage.models.api_responses import ApiEnvelope, SomeDataModel
 
-@v2_bp.route('/new-endpoint', methods=['GET'])
+
+@v2_bp.route("/new-endpoint", methods=["GET"])
 def new_endpoint():
     payload = SomeDataModel(...)
     envelope = ApiEnvelope[SomeDataModel](
-        status='success',
+        status="success",
         data=payload,
-        meta={
-            'request_id': generate_request_id(),
-            'version': 'v2',
-            'api_version': '2.0'
-        },
-        links={
-            'self': '/api/v2/new-endpoint',
-            'doc': '/docs/api/v2/new-endpoint'
-        }
+        meta={"request_id": generate_request_id(), "version": "v2", "api_version": "2.0"},
+        links={"self": "/api/v2/new-endpoint", "doc": "/docs/api/v2/new-endpoint"},
     )
     return jsonify(envelope.model_dump())
 ```
@@ -192,8 +186,10 @@ console.log(envelope.links.self);
 from pydantic import BaseModel, Field
 from typing import List
 
+
 class DetailedResponse(BaseModel):
     """Response from POST /api/v2/process."""
+
     data: List[AggregatedRow] = Field(..., description="Aggregated transaction data")
     metadata: ProcessingMetadata = Field(..., description="Processing metadata")
 
@@ -201,7 +197,7 @@ class DetailedResponse(BaseModel):
         json_schema_extra = {
             "example": {
                 "data": [],
-                "metadata": {"result_id": "", "row_count": 0, "processing_time": 0.0, "ml_enabled": False}
+                "metadata": {"result_id": "", "row_count": 0, "processing_time": 0.0, "ml_enabled": False},
             }
         }
 ```
@@ -256,12 +252,12 @@ Each endpoint **MUST** have contract tests in `tests/api/v2/test_contract.py` th
 **Example Test:**
 ```python
 def test_process_returns_valid_schema(client: FlaskClient):
-    response = client.post('/api/v2/process', data={'csv_file': sample_csv})
+    response = client.post("/api/v2/process", data={"csv_file": sample_csv})
     assert response.status_code == 200
-    
+
     data = response.get_json()
     validated = DetailedResponse.model_validate(data)
-    
+
     assert validated.data is not None
     assert validated.metadata.result_id is not None
 ```
@@ -277,21 +273,21 @@ Each Pydantic model **MUST** have validation tests that verify:
 ```python
 def test_process_api_response_model_structure():
     from pydantic import ValidationError
-    
+
     # Valid data should pass
     valid_data = {
-        'data': [],
-        'metadata': {
-            'result_id': 'test-id',
-            'row_count': 0,
-            'processing_time': 0.0,
-            'ml_enabled': False,
-        }
+        "data": [],
+        "metadata": {
+            "result_id": "test-id",
+            "row_count": 0,
+            "processing_time": 0.0,
+            "ml_enabled": False,
+        },
     }
     DetailedResponse.model_validate(valid_data)
-    
+
     # Missing required fields should fail
-    invalid_data = {'data': []}  # Missing metadata
+    invalid_data = {"data": []}  # Missing metadata
     with pytest.raises(ValidationError):
         DetailedResponse.model_validate(invalid_data)
 ```
@@ -396,8 +392,10 @@ from pydantic import BaseModel, Field
 from typing import List
 from .dt_models import AggregatedRow, ProcessingMetadata
 
+
 class DetailedResponse(BaseModel):
     """Response from POST /api/v2/process."""
+
     data: List[AggregatedRow] = Field(..., description="Aggregated transaction data")
     metadata: ProcessingMetadata = Field(..., description="Processing metadata")
 
@@ -408,27 +406,26 @@ from werkzeug.exceptions import BadRequest
 from ..models.api_responses import DetailedResponse, ErrorApiResponse
 from ..api.helpers import validate_csv_file, save_uploaded_files, cleanup_files
 
-@v2_bp.route('/process', methods=['POST'])
+
+@v2_bp.route("/process", methods=["POST"])
 def process_transactions():
     """Process CSV transaction file and return detailed transaction data."""
     try:
         csv_file = validate_csv_file()
         csv_path, config_path = save_uploaded_files(csv_file, None)
-        
+
         # Process data
-        result = processing_service.process_with_details(
-            csv_path, config_path, request.args
-        )
-        
+        result = processing_service.process_with_details(csv_path, config_path, request.args)
+
         cleanup_files(csv_path, config_path)
-        
+
         response = DetailedResponse(
-            data=result.data[''].data,  # Extract aggregated rows
-            metadata=result.metadata
+            data=result.data[""].data,  # Extract aggregated rows
+            metadata=result.metadata,
         )
-        
+
         return jsonify(response.model_dump())
-        
+
     except ValueError as e:
         return handle_error(e, 400)
 ```

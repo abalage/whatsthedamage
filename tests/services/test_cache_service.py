@@ -1,25 +1,35 @@
 """Tests for CacheService and cache functionality."""
 
-import pytest
-from whatsthedamage.services.cache_service import CacheService, CacheProtocol
-from whatsthedamage.models.domain.dt_models import ProcessingResponse, StatisticalMetadata, AggregatedRow, CellHighlight, DisplayRawField, DateField, DetailRow
-from whatsthedamage.models.domain.account import Account
-from typing import Dict, Optional
 import time
 import uuid
+
+import pytest
+
+from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.dt_models import (
+    AggregatedRow,
+    CellHighlight,
+    DateField,
+    DetailRow,
+    DisplayRawField,
+    ProcessingResponse,
+    StatisticalMetadata,
+)
+from whatsthedamage.services.cache_service import CacheProtocol, CacheService
+
 
 class MockCacheBackend:
     """Mock cache backend implementing CacheProtocol for testing."""
 
     def __init__(self):
-        self._store: Dict[str, ProcessingResponse] = {}
-        self._expiry_times: Dict[str, float] = {}
+        self._store: dict[str, ProcessingResponse] = {}
+        self._expiry_times: dict[str, float] = {}
 
     def set(self, key: str, value: ProcessingResponse, timeout: int) -> None:
         self._store[key] = value
         self._expiry_times[key] = time.time() + timeout
 
-    def get(self, key: str) -> Optional[ProcessingResponse]:
+    def get(self, key: str) -> ProcessingResponse | None:
         if key not in self._store:
             return None
 
@@ -33,6 +43,7 @@ class MockCacheBackend:
             del self._store[key]
         if key in self._expiry_times:
             del self._expiry_times[key]
+
 
 class TestCacheProtocol:
     """Tests for CacheProtocol compliance."""
@@ -48,10 +59,7 @@ class TestCacheProtocol:
 
         # Test data
         test_result = ProcessingResponse(
-            result_id="test-id",
-            data={},
-            metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[])
+            result_id="test-id", data={}, metadata=None, statistical_metadata=StatisticalMetadata(highlights=[])
         )
 
         # Test set and get
@@ -63,6 +71,7 @@ class TestCacheProtocol:
         # Test delete
         cache.delete("test_key")
         assert cache.get("test_key") is None
+
 
 class TestCacheService:
     """Tests for CacheService functionality."""
@@ -80,7 +89,7 @@ class TestCacheService:
     @pytest.fixture
     def sample_cached_result(self):
         """Fixture for sample cached processing result."""
-        row_id_sample=str(uuid.uuid4())
+        row_id_sample = str(uuid.uuid4())
         return ProcessingResponse(
             result_id="test-result-id",
             data={
@@ -93,17 +102,17 @@ class TestCacheService:
                             total=DisplayRawField(display="100.00", raw=100.0),
                             date=DateField(display="Jan 2023", timestamp=1672531200),
                             details=[],
-                            is_calculated=False
+                            is_calculated=False,
                         )
                     ],
                     currency="USD",
-                    metadata=None
+                    metadata=None,
                 )
             },
             metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[
-                CellHighlight(row_id=row_id_sample, highlight_types=["outlier"])
-            ])
+            statistical_metadata=StatisticalMetadata(
+                highlights=[CellHighlight(row_id=row_id_sample, highlight_types=["outlier"])]
+            ),
         )
 
     def test_cache_service_initialization(self, cache_backend):
@@ -148,10 +157,7 @@ class TestCacheService:
         long_ttl_service = CacheService(backend, ttl=3600)  # 1 hour
 
         sample_result = ProcessingResponse(
-            result_id="test-id",
-            data={},
-            metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[])
+            result_id="test-id", data={}, metadata=None, statistical_metadata=StatisticalMetadata(highlights=[])
         )
 
         # Set with short TTL
@@ -162,6 +168,7 @@ class TestCacheService:
         # Both should be available immediately
         assert short_ttl_service.get("short_key") is not None
         assert long_ttl_service.get("long_key") is not None
+
 
 class TestCacheExpiry:
     """Tests for cache expiry functionality."""
@@ -176,10 +183,7 @@ class TestCacheExpiry:
     def sample_result(self):
         """Fixture for minimal sample result."""
         return ProcessingResponse(
-            result_id="test-id",
-            data={},
-            metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[])
+            result_id="test-id", data={}, metadata=None, statistical_metadata=StatisticalMetadata(highlights=[])
         )
 
     def test_cache_expiry_after_ttl(self, cache_service, sample_result):
@@ -223,6 +227,7 @@ class TestCacheExpiry:
         assert cache_service.get("entry1") is None
         assert cache_service.get("entry2") is None
 
+
 class TestCacheServiceIntegration:
     """Integration tests for CacheService."""
 
@@ -239,11 +244,11 @@ class TestCacheServiceIntegration:
                 amount=DisplayRawField(display="50.00", raw=50.0),
                 merchant="Grocery Store",
                 currency="USD",
-                account="checking"
+                account="checking",
             )
         ]
 
-        row_id_utiilities=str(uuid.uuid4())
+        row_id_utiilities = str(uuid.uuid4())
         aggregated_rows = [
             AggregatedRow(
                 row_id=str(uuid.uuid4()),
@@ -251,7 +256,7 @@ class TestCacheServiceIntegration:
                 total=DisplayRawField(display="100.00", raw=100.0),
                 date=DateField(display="Jan 2023", timestamp=1672531200),
                 details=detail_rows,
-                is_calculated=False
+                is_calculated=False,
             ),
             AggregatedRow(
                 row_id=str(uuid.uuid4()),
@@ -259,24 +264,19 @@ class TestCacheServiceIntegration:
                 total=DisplayRawField(display="150.00", raw=150.0),
                 date=DateField(display="Jan 2023", timestamp=1672531200),
                 details=[],
-                is_calculated=False
-            )
+                is_calculated=False,
+            ),
         ]
 
-        dt_response = Account(
-            id="checking",
-            data=aggregated_rows,
-            currency="USD",
-            metadata=None
-        )
+        dt_response = Account(id="checking", data=aggregated_rows, currency="USD", metadata=None)
 
         cached_result = ProcessingResponse(
             result_id="test-result-id",
             data={"checking": dt_response},
             metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[
-                CellHighlight(row_id=row_id_utiilities, highlight_types=["outlier"])
-            ])
+            statistical_metadata=StatisticalMetadata(
+                highlights=[CellHighlight(row_id=row_id_utiilities, highlight_types=["outlier"])]
+            ),
         )
 
         # Test caching and retrieval
@@ -297,38 +297,39 @@ class TestCacheServiceIntegration:
         # Create responses for multiple accounts
         account1_response = Account(
             id="account1",
-            data=[AggregatedRow(
-                row_id=str(uuid.uuid4()),
-                category_id="grocery",
-                total=DisplayRawField(display="100.00", raw=100.0),
-                date=DateField(display="Jan 2023", timestamp=1672531200),
-                details=[],
-                is_calculated=False
-            )],
-            currency="USD"
+            data=[
+                AggregatedRow(
+                    row_id=str(uuid.uuid4()),
+                    category_id="grocery",
+                    total=DisplayRawField(display="100.00", raw=100.0),
+                    date=DateField(display="Jan 2023", timestamp=1672531200),
+                    details=[],
+                    is_calculated=False,
+                )
+            ],
+            currency="USD",
         )
 
         account2_response = Account(
             id="account2",
-            data=[AggregatedRow(
-                row_id=str(uuid.uuid4()),
-                category_id="home_maintenance",  # Rent -> home_maintenance
-                total=DisplayRawField(display="1000.00", raw=1000.0),
-                date=DateField(display="Jan 2023", timestamp=1672531200),
-                details=[],
-                is_calculated=False
-            )],
-            currency="EUR"
+            data=[
+                AggregatedRow(
+                    row_id=str(uuid.uuid4()),
+                    category_id="home_maintenance",  # Rent -> home_maintenance
+                    total=DisplayRawField(display="1000.00", raw=1000.0),
+                    date=DateField(display="Jan 2023", timestamp=1672531200),
+                    details=[],
+                    is_calculated=False,
+                )
+            ],
+            currency="EUR",
         )
 
         cached_result = ProcessingResponse(
             result_id="test-result-id",
-            data={
-                "account1": account1_response,
-                "account2": account2_response
-            },
+            data={"account1": account1_response, "account2": account2_response},
             metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[])
+            statistical_metadata=StatisticalMetadata(highlights=[]),
         )
 
         # Test caching and retrieval
@@ -342,16 +343,18 @@ class TestCacheServiceIntegration:
         assert retrieved.data["account1"].currency == "USD"
         assert retrieved.data["account2"].currency == "EUR"
 
+
 class TestCacheServiceErrorHandling:
     """Tests for error handling in CacheService."""
 
     def test_cache_service_with_failing_backend(self):
         """Test cache service with backend that raises exceptions."""
+
         class FailingCacheBackend:
             def set(self, key: str, value: ProcessingResponse, timeout: int) -> None:
                 raise RuntimeError("Backend failure")
 
-            def get(self, key: str) -> Optional[ProcessingResponse]:
+            def get(self, key: str) -> ProcessingResponse | None:
                 raise RuntimeError("Backend failure")
 
             def delete(self, key: str) -> None:
@@ -361,10 +364,7 @@ class TestCacheServiceErrorHandling:
         service = CacheService(backend)
 
         sample_result = ProcessingResponse(
-            result_id="test-id",
-            data={},
-            metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[])
+            result_id="test-id", data={}, metadata=None, statistical_metadata=StatisticalMetadata(highlights=[])
         )
 
         # These should propagate the exceptions
@@ -379,6 +379,7 @@ class TestCacheServiceErrorHandling:
 
     def test_cache_service_with_partial_failure(self):
         """Test cache service where some operations fail."""
+
         class PartialFailingCacheBackend:
             def __init__(self):
                 self.fail_get = False
@@ -386,7 +387,7 @@ class TestCacheServiceErrorHandling:
             def set(self, key: str, value: ProcessingResponse, timeout: int) -> None:
                 pass  # Always works
 
-            def get(self, key: str) -> Optional[ProcessingResponse]:
+            def get(self, key: str) -> ProcessingResponse | None:
                 if self.fail_get:
                     raise RuntimeError("Get failed")
                 return None
@@ -398,10 +399,7 @@ class TestCacheServiceErrorHandling:
         service = CacheService(backend)
 
         sample_result = ProcessingResponse(
-            result_id="test-id",
-            data={},
-            metadata=None,
-            statistical_metadata=StatisticalMetadata(highlights=[])
+            result_id="test-id", data={}, metadata=None, statistical_metadata=StatisticalMetadata(highlights=[])
         )
 
         # Set should work

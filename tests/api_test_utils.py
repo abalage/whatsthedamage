@@ -4,11 +4,14 @@ Test utilities for API unit tests.
 Provides helper functions and mock factories to reduce test boilerplate
 and make tests more readable and maintainable.
 """
-from io import BytesIO
-from typing import Dict, List, Any, Optional
-from unittest.mock import Mock
+
 import uuid
+from io import BytesIO
+from typing import Any
+from unittest.mock import Mock
+
 from whatsthedamage.models.domain.dt_models import ProcessingResponse
+
 
 class MockProcessingService:
     """Mock ProcessingService for testing with simplified result builders."""
@@ -17,7 +20,7 @@ class MockProcessingService:
         self.process_with_details = Mock()
 
     @staticmethod
-    def create_detailed_result(rows: Optional[List[Dict]] = None, row_count: int = 0) -> 'ProcessingResponse':
+    def create_detailed_result(rows: list[dict] | None = None, row_count: int = 0) -> "ProcessingResponse":
         """Create a detailed result structure for v2 API.
 
         Args:
@@ -27,15 +30,15 @@ class MockProcessingService:
         Returns:
             ProcessingResponse object matching ProcessingService.process_with_details output
         """
+        from whatsthedamage.models.domain.account import Account
         from whatsthedamage.models.domain.dt_models import (
             AggregatedRow,
-            DisplayRawField,
             DateField,
             DetailRow,
+            DisplayRawField,
             ProcessingResponse,
-            StatisticalMetadata
+            StatisticalMetadata,
         )
-        from whatsthedamage.models.domain.account import Account
 
         if rows is None:
             rows = []
@@ -45,42 +48,40 @@ class MockProcessingService:
         for row_dict in rows:
             # Convert details dicts to DetailRow objects
             details = []
-            for detail_dict in row_dict.get('details', []):
-                details.append(DetailRow(
-                    row_id=str(uuid.uuid4()),
-                    date=DateField(**detail_dict['date']),
-                    amount=DisplayRawField(**detail_dict['amount']),
-                    merchant=detail_dict['merchant'],
-                    currency=detail_dict['currency'],
-                    account=detail_dict['account']
-                ))
+            for detail_dict in row_dict.get("details", []):
+                details.append(
+                    DetailRow(
+                        row_id=str(uuid.uuid4()),
+                        date=DateField(**detail_dict["date"]),
+                        amount=DisplayRawField(**detail_dict["amount"]),
+                        merchant=detail_dict["merchant"],
+                        currency=detail_dict["currency"],
+                        account=detail_dict["account"],
+                    )
+                )
 
-            aggregated_rows.append(AggregatedRow(
-                row_id=str(uuid.uuid4()),
-                category_id=row_dict['category'],
-                total=DisplayRawField(**row_dict['total']),
-                date=DateField(**row_dict['details'][0]['date']),  # Use date instead of month
-                details=details
-            ))
+            aggregated_rows.append(
+                AggregatedRow(
+                    row_id=str(uuid.uuid4()),
+                    category_id=row_dict["category"],
+                    total=DisplayRawField(**row_dict["total"]),
+                    date=DateField(**row_dict["details"][0]["date"]),  # Use date instead of month
+                    details=details,
+                )
+            )
 
         # Create real Account
-        dt_response = Account(
-            id="",
-            data=aggregated_rows,
-            currency="USD"
-        )
+        dt_response = Account(id="", data=aggregated_rows, currency="USD")
 
         # Create StatisticalMetadata with empty highlights
         statistical_metadata = StatisticalMetadata(highlights=[])
 
         # Create ProcessingMetadata
         from whatsthedamage.models.common.processing_metadata import ProcessingMetadata
+
         result_id = str(uuid.uuid4())
         processing_metadata = ProcessingMetadata(
-            row_count=row_count,
-            processing_time=0.1,
-            ml_enabled=False,
-            result_id=result_id
+            row_count=row_count, processing_time=0.1, ml_enabled=False, result_id=result_id
         )
 
         # Return ProcessingResponse object
@@ -88,11 +89,11 @@ class MockProcessingService:
             result_id=result_id,
             data={"": dt_response},  # Empty string for default/single account
             metadata=processing_metadata,
-            statistical_metadata=statistical_metadata
+            statistical_metadata=statistical_metadata,
         )
 
     @staticmethod
-    def create_detail_row(category: str, total: float, merchant: str = 'Test Merchant') -> Dict[str, Any]:
+    def create_detail_row(category: str, total: float, merchant: str = "Test Merchant") -> dict[str, Any]:
         """Create a single aggregated row for v2 API responses.
 
         Args:
@@ -104,18 +105,18 @@ class MockProcessingService:
             Aggregated row dict with category, total, month, and details
         """
         return {
-            'category': category,
-            'total': {'display': f'{total:.2f}', 'raw': total},
-            'month': {'display': 'January 2023', 'timestamp': 1672531200},
-            'details': [
+            "category": category,
+            "total": {"display": f"{total:.2f}", "raw": total},
+            "month": {"display": "January 2023", "timestamp": 1672531200},
+            "details": [
                 {
-                    'date': {'display': '2023-01-01', 'timestamp': 1672531200},
-                    'amount': {'display': f'{total:.2f}', 'raw': total},
-                    'merchant': merchant,
-                    'currency': 'USD',  # Add currency field
-                    'account': ''  # Add account field (empty for default account)
+                    "date": {"display": "2023-01-01", "timestamp": 1672531200},
+                    "amount": {"display": f"{total:.2f}", "raw": total},
+                    "merchant": merchant,
+                    "currency": "USD",  # Add currency field
+                    "account": "",  # Add account field (empty for default account)
                 }
-            ]
+            ],
         }
 
 
@@ -135,16 +136,13 @@ class APITestClient:
         Returns:
             Flask response object
         """
-        data = {'csv_file': csv_file, **params}
-        headers = {'X-CSRF-Token': 'test_csrf_token'}
+        data = {"csv_file": csv_file, **params}
+        headers = {"X-CSRF-Token": "test_csrf_token"}
         return self.client.post(
-            '/api/v2/processing-results',
-            data=data,
-            content_type='multipart/form-data',
-            headers=headers
+            "/api/v2/processing-results", data=data, content_type="multipart/form-data", headers=headers
         )
 
-    def assert_created(self, response) -> Dict:
+    def assert_created(self, response) -> dict:
         """Assert a successful processing result creation (201) and return it.
 
         Args:
@@ -156,13 +154,20 @@ class APITestClient:
         assert response.status_code == 201
         data = response.get_json()
 
-        for key in ('result_id', 'user_id', 'csv_profile_id', 'row_count',
-                    'processing_time', 'ml_enabled', 'transactions_count'):
+        for key in (
+            "result_id",
+            "user_id",
+            "csv_profile_id",
+            "row_count",
+            "processing_time",
+            "ml_enabled",
+            "transactions_count",
+        ):
             assert key in data
 
         return data
 
-    def assert_error(self, response, expected_status: int, expected_message_contains: Optional[str] = None) -> Dict:
+    def assert_error(self, response, expected_status: int, expected_message_contains: str | None = None) -> dict:
         """Assert error response with expected status code.
 
         Args:
@@ -175,15 +180,15 @@ class APITestClient:
         """
         assert response.status_code == expected_status
         data = response.get_json()
-        assert 'error' in data
+        assert "error" in data
 
         if expected_message_contains:
-            assert expected_message_contains.lower() in data['error'].lower()
+            assert expected_message_contains.lower() in data["error"].lower()
 
         return data
 
 
-def create_csv_bytes(rows: List[List[str]], headers: Optional[List[str]] = None) -> BytesIO:
+def create_csv_bytes(rows: list[list[str]], headers: list[str] | None = None) -> BytesIO:
     """Create CSV file content as BytesIO.
 
     Args:
@@ -194,10 +199,10 @@ def create_csv_bytes(rows: List[List[str]], headers: Optional[List[str]] = None)
         BytesIO ready for upload
     """
     if headers is None:
-        headers = ['date', 'amount', 'partner', 'type', 'currency']
+        headers = ["date", "amount", "partner", "type", "currency"]
 
-    lines = [','.join(headers)]
-    lines.extend([','.join(row) for row in rows])
-    content = '\n'.join(lines).encode('utf-8')
+    lines = [",".join(headers)]
+    lines.extend([",".join(row) for row in rows])
+    content = "\n".join(lines).encode("utf-8")
 
     return BytesIO(content)

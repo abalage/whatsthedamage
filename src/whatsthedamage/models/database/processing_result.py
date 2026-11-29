@@ -5,16 +5,13 @@ Note: This is now a metadata-only entity. All transaction data is stored
 in the Transaction table and linked via result_id.
 """
 
-from datetime import datetime, UTC
-from typing import TYPE_CHECKING, Any
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Float, Index
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship
 
 from whatsthedamage.models.database.base import Base
-
-if TYPE_CHECKING:
-    from whatsthedamage.models.database.user import User
-    from whatsthedamage.models.database.transaction import Transaction
 
 
 class ProcessingResult(Base):
@@ -37,35 +34,31 @@ class ProcessingResult(Base):
         transactions: One-to-many relationship with Transaction model.
     """
 
-    __tablename__ = 'processing_results'
+    __tablename__ = "processing_results"
 
     result_id = Column(String(36), primary_key=True)
-    user_id = Column(
-        Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     csv_profile_id = Column(String(36), nullable=True)
     row_count = Column(Integer, nullable=True)
     processing_time = Column(Float, nullable=True)
     ml_enabled = Column(Boolean, nullable=False, default=False)
     start_date = Column(DateTime, nullable=True)
     end_date = Column(DateTime, nullable=True)
-    created_at = Column(
-        DateTime, nullable=False, default=lambda: datetime.now(UTC)
-    )
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
     # Relationship to user (many-to-one)
-    user = relationship('User', back_populates='processing_results')
+    user = relationship("User", back_populates="processing_results")
 
     # Relationship to transactions (one-to-many)
-    transactions = relationship('Transaction', back_populates='processing_result')
+    transactions = relationship("Transaction", back_populates="processing_result")
 
     # Indexes for performance
     __table_args__ = (
-        Index('ix_processing_results_user_id', 'user_id'),
-        Index('ix_processing_results_created_at', 'created_at'),
-        Index('ix_processing_results_csv_profile_id', 'csv_profile_id'),
-        Index('ix_processing_results_start_date', 'start_date'),
-        Index('ix_processing_results_end_date', 'end_date'),
+        Index("ix_processing_results_user_id", "user_id"),
+        Index("ix_processing_results_created_at", "created_at"),
+        Index("ix_processing_results_csv_profile_id", "csv_profile_id"),
+        Index("ix_processing_results_start_date", "start_date"),
+        Index("ix_processing_results_end_date", "end_date"),
     )
 
     def __repr__(self) -> str:
@@ -82,13 +75,13 @@ class ProcessingResult(Base):
             Dictionary representation of the ProcessingResult.
         """
         return {
-            'result_id': self.result_id,
-            'user_id': self.user_id,
-            'csv_profile_id': self.csv_profile_id,
-            'row_count': self.row_count,
-            'processing_time': self.processing_time,
-            'ml_enabled': self.ml_enabled,
-            'start_date': self.start_date.isoformat() if self.start_date else None,
-            'end_date': self.end_date.isoformat() if self.end_date else None,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
+            "result_id": self.result_id,
+            "user_id": self.user_id,
+            "csv_profile_id": self.csv_profile_id,
+            "row_count": self.row_count,
+            "processing_time": self.processing_time,
+            "ml_enabled": self.ml_enabled,
+            "start_date": self.start_date.isoformat() if self.start_date else None,
+            "end_date": self.end_date.isoformat() if self.end_date else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }

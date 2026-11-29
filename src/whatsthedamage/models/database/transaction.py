@@ -4,17 +4,12 @@ SQLAlchemy ORM model for storing persisted bank transactions linked to users.
 Implements deduplication based on immutable transaction fields.
 """
 
-from datetime import datetime, UTC
-from typing import TYPE_CHECKING, Optional
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, \
-    Index
+from datetime import UTC, datetime
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship
 
 from whatsthedamage.models.database.base import Base
-
-if TYPE_CHECKING:
-    from whatsthedamage.models.database.user import User
-    from whatsthedamage.models.database.processing_result import ProcessingResult
 
 
 class Transaction(Base):
@@ -55,13 +50,11 @@ class Transaction(Base):
         user: Many-to-one relationship with User model.
     """
 
-    __tablename__ = 'transactions'
+    __tablename__ = "transactions"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(
-        Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False
-    )
-    result_id = Column(String(36), ForeignKey('processing_results.result_id'), nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    result_id = Column(String(36), ForeignKey("processing_results.result_id"), nullable=True)
 
     # Deduplication key fields (immutable)
     date = Column(DateTime, nullable=False)
@@ -87,31 +80,24 @@ class Transaction(Base):
     original_notice = Column(String(500), nullable=True)
 
     # Metadata
-    created_at = Column(
-        DateTime, nullable=False, default=lambda: datetime.now(UTC)
-    )
-    updated_at = Column(
-        DateTime,
-        nullable=False,
-        default=lambda: datetime.now(UTC),
-        onupdate=datetime.now(UTC)
-    )
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+    updated_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC), onupdate=datetime.now(UTC))
 
     # Relationship to user (many-to-one)
-    user = relationship('User', back_populates='transactions')
+    user = relationship("User", back_populates="transactions")
 
     # Relationship to processing result (many-to-one)
-    processing_result = relationship('ProcessingResult', back_populates='transactions')
+    processing_result = relationship("ProcessingResult", back_populates="transactions")
 
     # Indexes for performance
     __table_args__ = (
-        Index('ix_transactions_user_id', 'user_id'),
-        Index('ix_transactions_user_dedup', 'user_id', 'deduplication_hash', unique=True),
-        Index('ix_transactions_date', 'date'),
-        Index('ix_transactions_transaction_type', 'transaction_type'),
-        Index('ix_transactions_account', 'account'),
-        Index('ix_transactions_created_at', 'created_at'),
-        Index('ix_transactions_result_id', 'result_id'),
+        Index("ix_transactions_user_id", "user_id"),
+        Index("ix_transactions_user_dedup", "user_id", "deduplication_hash", unique=True),
+        Index("ix_transactions_date", "date"),
+        Index("ix_transactions_transaction_type", "transaction_type"),
+        Index("ix_transactions_account", "account"),
+        Index("ix_transactions_created_at", "created_at"),
+        Index("ix_transactions_result_id", "result_id"),
     )
 
     def __repr__(self) -> str:

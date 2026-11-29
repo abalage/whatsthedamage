@@ -4,6 +4,7 @@ Tests password hashing and verification using Argon2id algorithm.
 """
 
 import pytest
+
 from whatsthedamage.services.password_service import PasswordService
 
 
@@ -13,7 +14,7 @@ def password_service():
     return PasswordService(
         time_cost=2,  # Reduced for faster tests
         memory_cost=16384,  # Reduced for faster tests
-        parallelism=1
+        parallelism=1,
     )
 
 
@@ -88,5 +89,5 @@ class TestPasswordServiceRehash:
         info = password_service.get_hash_info(hash)
 
         assert info is not None
-        assert 'type' in info
-        assert info['type'] == 'argon2id'
+        assert "type" in info
+        assert info["type"] == "argon2id"

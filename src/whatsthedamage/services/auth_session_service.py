@@ -6,17 +6,13 @@ revocation, and CSRF token minting. Account-level operations
 (registration, login, password management) live in the AccountService.
 """
 
-from datetime import datetime, timedelta, UTC
-from typing import Optional, Tuple, cast
+from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from whatsthedamage.models.database.session import Session as SessionDB
 from whatsthedamage.models.database.user import User as UserDB
-from whatsthedamage.models.repositories.session_repository import (
-    SqlAlchemySessionRepository
-)
-from whatsthedamage.models.repositories.user_repository import (
-    SqlAlchemyUserRepository
-)
+from whatsthedamage.models.repositories.session_repository import SqlAlchemySessionRepository
+from whatsthedamage.models.repositories.user_repository import SqlAlchemyUserRepository
 from whatsthedamage.services.csrf_service import CsrfService
 from whatsthedamage.services.token_service import TokenService
 from whatsthedamage.utils.date_converter import DateConverter
@@ -44,7 +40,7 @@ class AuthSessionService:
         csrf_service: CsrfService,
         session_timeout: int = 3600,
         remember_me_duration: int = 604800,
-        max_concurrent_sessions: int = 5
+        max_concurrent_sessions: int = 5,
     ) -> None:
         """Initialize AuthSessionService.
 
@@ -71,9 +67,9 @@ class AuthSessionService:
         self,
         user_id: int,
         remember_me: bool = False,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None
-    ) -> Tuple[str, datetime, str]:
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> tuple[str, datetime, str]:
         """Create a session for a user, enforcing the concurrent limit.
 
         Revokes the user's oldest sessions when creating the new one
@@ -91,13 +87,9 @@ class AuthSessionService:
         """
         self._enforce_concurrent_limit(user_id)
 
-        session_token, session_token_hash = (
-            self.token_service.generate_token_and_hash()
-        )
+        session_token, session_token_hash = self.token_service.generate_token_and_hash()
 
-        duration = (
-            self.remember_me_duration if remember_me else self.session_timeout
-        )
+        duration = self.remember_me_duration if remember_me else self.session_timeout
         session_expiry = datetime.now(UTC) + timedelta(seconds=duration)
 
         csrf_token, csrf_token_hash = self.csrf_service.generate_token_and_hash()
@@ -108,7 +100,7 @@ class AuthSessionService:
             csrf_token_hash=csrf_token_hash,
             expires_at=session_expiry,
             ip_address=ip_address,
-            user_agent=user_agent
+            user_agent=user_agent,
         )
 
         return session_token, session_expiry, csrf_token
@@ -119,19 +111,13 @@ class AuthSessionService:
         Args:
             user_id: User identifier.
         """
-        active_sessions = self.session_repository.find_active_by_user_id(
-            user_id
-        )
+        active_sessions = self.session_repository.find_active_by_user_id(user_id)
         excess = len(active_sessions) - self.max_concurrent_sessions + 1
         if excess <= 0:
             return
-        self.session_repository.revoke_by_ids(
-            [cast(int, s.id) for s in active_sessions[:excess]]
-        )
+        self.session_repository.revoke_by_ids([cast(int, s.id) for s in active_sessions[:excess]])
 
-    def validate_session(
-        self, session_token: str
-    ) -> Optional[Tuple[UserDB, SessionDB]]:
+    def validate_session(self, session_token: str) -> tuple[UserDB, SessionDB] | None:
         """Validate a session token and return the associated user and session.
 
         Args:
@@ -192,9 +178,7 @@ class AuthSessionService:
         Returns:
             Number of sessions revoked.
         """
-        return self.session_repository.revoke_by_user_id_except(
-            user_id, session_id
-        )
+        return self.session_repository.revoke_by_user_id_except(user_id, session_id)
 
     def get_user_sessions(self, user_id: int) -> list[SessionDB]:
         """Get all sessions for a user.
@@ -217,11 +201,10 @@ class AuthSessionService:
             The new CSRF token. Its hash replaces the stored one, so any
             previously issued token for this session becomes invalid.
         """
-        csrf_token, csrf_token_hash = (
-            self.csrf_service.generate_token_and_hash()
-        )
+        csrf_token, csrf_token_hash = self.csrf_service.generate_token_and_hash()
         self.session_repository.update_csrf_token_hash(
-            int(session.id), csrf_token_hash  # type: ignore[arg-type]
+            int(session.id),
+            csrf_token_hash,  # type: ignore[arg-type]
         )
         session.csrf_token_hash = csrf_token_hash  # type: ignore[assignment]
         return csrf_token

@@ -1,8 +1,9 @@
 import pytest
-from whatsthedamage.models.domain.dt_response_builder import AccountResponseBuilder
-from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField
+
 from whatsthedamage.models.domain.account import Account
 from whatsthedamage.models.domain.csv_row import CsvRow
+from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField
+from whatsthedamage.models.domain.dt_response_builder import AccountResponseBuilder
 
 
 @pytest.fixture
@@ -15,13 +16,13 @@ def builder():
 def mapping():
     """Create attribute mapping for CsvRow."""
     return {
-        'date': 'date',
-        'type': 'type',
-        'partner': 'partner',
-        'amount': 'amount',
-        'currency': 'currency',
-        'category_id': 'category',
-        'notice': 'notice',
+        "date": "date",
+        "type": "type",
+        "partner": "partner",
+        "amount": "amount",
+        "currency": "currency",
+        "category_id": "category",
+        "notice": "notice",
     }
 
 
@@ -30,16 +31,22 @@ def sample_csv_rows(mapping):
     """Create sample CSV rows for testing."""
     return [
         CsvRow(
-            {"date": "2025-01-15", "amount": "-50.0", "currency": "USD", "partner": "Grocery Store", "type": "purchase"},
-            mapping
+            {
+                "date": "2025-01-15",
+                "amount": "-50.0",
+                "currency": "USD",
+                "partner": "Grocery Store",
+                "type": "purchase",
+            },
+            mapping,
         ),
         CsvRow(
             {"date": "2025-01-16", "amount": "-30.0", "currency": "USD", "partner": "Gas Station", "type": "purchase"},
-            mapping
+            mapping,
         ),
         CsvRow(
             {"date": "2025-01-17", "amount": "-25.0", "currency": "USD", "partner": "Coffee Shop", "type": "purchase"},
-            mapping
+            mapping,
         ),
     ]
 
@@ -54,10 +61,7 @@ def test_add_category_data(builder, sample_csv_rows):
     """Test adding category data to the builder."""
     date_field = DateField(display="January", timestamp=1735689600)  # 2025-01-01
     builder.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows[:1],
-        total_amount=-50.0,
-        date_field=date_field
+        category_id="grocery", rows=sample_csv_rows[:1], total_amount=-50.0, date_field=date_field
     )
 
     assert len(builder._aggregated_rows) == 1
@@ -75,16 +79,10 @@ def test_add_multiple_categories(builder, sample_csv_rows):
     """Test adding multiple category data entries."""
     date_field = DateField(display="January", timestamp=1735689600)
     builder.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows[:1],
-        total_amount=-50.0,
-        date_field=date_field
+        category_id="grocery", rows=sample_csv_rows[:1], total_amount=-50.0, date_field=date_field
     )
     builder.add_category_data(
-        category_id="transportation",
-        rows=sample_csv_rows[1:2],
-        total_amount=-30.0,
-        date_field=date_field
+        category_id="transportation", rows=sample_csv_rows[1:2], total_amount=-30.0, date_field=date_field
     )
 
     assert len(builder._aggregated_rows) == 2
@@ -95,17 +93,13 @@ def test_add_multiple_categories(builder, sample_csv_rows):
 def test_build_returns_datatables_response(builder, sample_csv_rows):
     """Test that build() returns a proper Account."""
     date_field = DateField(display="January", timestamp=1735689600)
-    builder.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows,
-        total_amount=-105.0,
-        date_field=date_field
-    )
+    builder.add_category_data(category_id="grocery", rows=sample_csv_rows, total_amount=-105.0, date_field=date_field)
 
     response = builder.build()
 
     assert isinstance(response, Account)
-    # Response now includes the original category plus Balance, Total Spendings, and Cost of Living (grocery is in COST_OF_LIVING_CATEGORY_IDS)
+    # Response now includes the original category plus Balance, Total Spendings, and Cost of
+    # Living (grocery is in COST_OF_LIVING_CATEGORY_IDS)
     assert len(response.data) == 4
     assert isinstance(response.data[0], AggregatedRow)
     # Verify Balance row is included
@@ -142,16 +136,19 @@ def test_empty_builder_build(builder):
 def test_builder_with_no_currency():
     """Test builder behavior when no currency is provided."""
     builder = AccountResponseBuilder(date_format="%Y-%m-%d")
-    mapping = {'date': 'date', 'amount': 'amount', 'currency': 'currency', 'partner': 'partner', 'category_id': 'category'}
-    rows = [CsvRow({"date": "2025-01-15", "amount": "50.0", "currency": "", "partner": "Test", "category": ""}, mapping)]
+    mapping = {
+        "date": "date",
+        "amount": "amount",
+        "currency": "currency",
+        "partner": "partner",
+        "category_id": "category",
+    }
+    rows = [
+        CsvRow({"date": "2025-01-15", "amount": "50.0", "currency": "", "partner": "Test", "category": ""}, mapping)
+    ]
     date_field = DateField(display="January", timestamp=1735689600)
 
-    builder.add_category_data(
-        category_id="test",
-        rows=rows,
-        total_amount=50.0,
-        date_field=date_field
-    )
+    builder.add_category_data(category_id="test", rows=rows, total_amount=50.0, date_field=date_field)
 
     response = builder.build()
     assert response.data[0].total.display == "50.00"  # No currency prefix
@@ -162,12 +159,7 @@ def test_date_field_is_preserved(builder, sample_csv_rows):
     # Use a specific timestamp for February 2024
     date_field = DateField(display="February", timestamp=1706745600)  # 2024-02-01
 
-    builder.add_category_data(
-        category_id="test",
-        rows=sample_csv_rows[:1],
-        total_amount=-100.0,
-        date_field=date_field
-    )
+    builder.add_category_data(category_id="test", rows=sample_csv_rows[:1], total_amount=-100.0, date_field=date_field)
 
     response = builder.build()
     assert response.data[0].date.timestamp == 1706745600
@@ -180,16 +172,10 @@ def test_balance_category_is_added(builder, sample_csv_rows):
 
     # Add two categories for the same month (negative amounts = expenses)
     builder.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows[:1],
-        total_amount=-50.0,
-        date_field=date_field
+        category_id="grocery", rows=sample_csv_rows[:1], total_amount=-50.0, date_field=date_field
     )
     builder.add_category_data(
-        category_id="transportation",
-        rows=sample_csv_rows[1:2],
-        total_amount=-30.0,
-        date_field=date_field
+        category_id="transportation", rows=sample_csv_rows[1:2], total_amount=-30.0, date_field=date_field
     )
 
     response = builder.build()
@@ -230,35 +216,32 @@ def test_balance_multiple_months(builder, sample_csv_rows, mapping):
 
     # January categories (negative amounts = expenses)
     builder.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows[:1],
-        total_amount=-50.0,
-        date_field=january_field
+        category_id="grocery", rows=sample_csv_rows[:1], total_amount=-50.0, date_field=january_field
     )
     builder.add_category_data(
-        category_id="transportation",
-        rows=sample_csv_rows[1:2],
-        total_amount=-30.0,
-        date_field=january_field
+        category_id="transportation", rows=sample_csv_rows[1:2], total_amount=-30.0, date_field=january_field
     )
 
     # February categories
     february_rows = [
         CsvRow(
-            {"date": "2025-02-10", "amount": "-40.0", "currency": "USD", "partner": "Grocery Store", "type": "purchase", "category": ""},
-            mapping
+            {
+                "date": "2025-02-10",
+                "amount": "-40.0",
+                "currency": "USD",
+                "partner": "Grocery Store",
+                "type": "purchase",
+                "category": "",
+            },
+            mapping,
         ),
     ]
-    builder.add_category_data(
-        category_id="grocery",
-        rows=february_rows,
-        total_amount=-40.0,
-        date_field=february_field
-    )
+    builder.add_category_data(category_id="grocery", rows=february_rows, total_amount=-40.0, date_field=february_field)
 
     response = builder.build()
 
-    # Should have 9 rows: Jan Groceries, Jan Transportation, Feb Groceries, Jan Balance, Feb Balance, Jan Total Spendings, Feb Total Spendings, Jan Cost of Living, Feb Cost of Living
+    # Should have 9 rows: Jan Groceries, Jan Transportation, Feb Groceries, Jan Balance, Feb
+    # Balance, Jan Total Spendings, Feb Total Spendings, Jan Cost of Living, Feb Cost of Living
     # Both Grocery and Transportation are in COST_OF_LIVING_CATEGORY_IDS
     assert len(response.data) == 9
 
@@ -279,7 +262,9 @@ def test_balance_multiple_months(builder, sample_csv_rows, mapping):
 
     # Find Cost of Living rows
     cost_of_living_rows = [row for row in response.data if row.category_id == "cost_of_living"]
-    assert len(cost_of_living_rows) == 2, "Should have Cost of Living for both months (Grocery and Transportation match)"
+    assert len(cost_of_living_rows) == 2, (
+        "Should have Cost of Living for both months (Grocery and Transportation match)"
+    )
     # Sort by timestamp
     cost_of_living_rows.sort(key=lambda x: x.date.timestamp)
     # January Cost of Living: Grocery (-50) + Transportation (-30) = -80
@@ -287,18 +272,16 @@ def test_balance_multiple_months(builder, sample_csv_rows, mapping):
     # February Cost of Living: Grocery (-40)
     assert cost_of_living_rows[1].total.raw == pytest.approx(-40.0)
 
+
 def test_balance_with_no_currency(mapping):
     """Test Balance formatting when no currency is provided."""
     builder = AccountResponseBuilder(date_format="%Y-%m-%d")
-    rows = [CsvRow({"date": "2025-01-15", "amount": "50.0", "currency": "", "partner": "Test", "category": ""}, mapping)]
+    rows = [
+        CsvRow({"date": "2025-01-15", "amount": "50.0", "currency": "", "partner": "Test", "category": ""}, mapping)
+    ]
     date_field = DateField(display="January", timestamp=1735689600)
 
-    builder.add_category_data(
-        category_id="test",
-        rows=rows,
-        total_amount=50.0,
-        date_field=date_field
-    )
+    builder.add_category_data(category_id="test", rows=rows, total_amount=50.0, date_field=date_field)
 
     response = builder.build()
 
@@ -312,16 +295,14 @@ def test_calculator_pattern_disable_balance(builder, sample_csv_rows):
     """Test disabling Balance by passing empty calculators list."""
     builder_no_balance = AccountResponseBuilder(
         date_format="%Y-%m-%d",
-        calculators=[]  # Explicitly disable all calculators
+        calculators=[],  # Explicitly disable all calculators
     )
 
     date_field = DateField(display="January", timestamp=1735689600)
     builder_no_balance.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows[:1],
-        total_amount=-50.0,
-        date_field=date_field
+        category_id="grocery", rows=sample_csv_rows[:1], total_amount=-50.0, date_field=date_field
     )
+
 
 def test_build_detail_rows_with_confidence(builder, sample_csv_rows):
     """Test that detail rows include confidence when available."""
@@ -339,6 +320,7 @@ def test_build_detail_rows_with_confidence(builder, sample_csv_rows):
     assert details[0].merchant == "Grocery Store"
     assert details[0].amount.raw == -50.0
 
+
 def test_build_detail_rows_without_confidence(builder, sample_csv_rows):
     """Test that detail rows work correctly when confidence is not set."""
     # Ensure no confidence is set
@@ -352,6 +334,7 @@ def test_build_detail_rows_without_confidence(builder, sample_csv_rows):
     assert details[0].merchant == "Grocery Store"
     assert details[0].amount.raw == -50.0
 
+
 def test_full_pipeline_with_confidence(builder, sample_csv_rows):
     """Test the full pipeline including confidence propagation."""
     # Add confidence to sample rows
@@ -360,12 +343,7 @@ def test_full_pipeline_with_confidence(builder, sample_csv_rows):
     sample_csv_rows[2].confidence = 0.92
 
     date_field = DateField(display="January", timestamp=1735689600)
-    builder.add_category_data(
-        category_id="grocery",
-        rows=sample_csv_rows,
-        total_amount=-105.0,
-        date_field=date_field
-    )
+    builder.add_category_data(category_id="grocery", rows=sample_csv_rows, total_amount=-105.0, date_field=date_field)
 
     response = builder.build()
 
@@ -387,12 +365,27 @@ def test_build_detail_rows_with_notice(builder, mapping):
     """Test that detail rows include notice when available."""
     rows = [
         CsvRow(
-            {"date": "2025-01-15", "amount": "-50.0", "currency": "USD", "partner": "Grocery Store", "type": "purchase", "notice": "Invoice payment", "category": ""},
-            mapping
+            {
+                "date": "2025-01-15",
+                "amount": "-50.0",
+                "currency": "USD",
+                "partner": "Grocery Store",
+                "type": "purchase",
+                "notice": "Invoice payment",
+                "category": "",
+            },
+            mapping,
         ),
         CsvRow(
-            {"date": "2025-01-16", "amount": "-30.0", "currency": "USD", "partner": "Gas Station", "type": "purchase", "category": ""},
-            mapping
+            {
+                "date": "2025-01-16",
+                "amount": "-30.0",
+                "currency": "USD",
+                "partner": "Gas Station",
+                "type": "purchase",
+                "category": "",
+            },
+            mapping,
         ),
     ]
     details = builder._build_detail_rows(rows)

@@ -1,5 +1,4 @@
-"""Blueprint-level API middleware for authentication, rate limiting,
-and security headers.
+"""Blueprint-level API middleware for authentication, rate limiting, and security headers.
 
 Implements US-9 of the user-driven transaction categorization epic:
 
@@ -9,8 +8,6 @@ Implements US-9 of the user-driven transaction categorization epic:
 - Security headers (CSP, HSTS, etc.) on all responses.
 """
 
-from typing import Any, Optional
-
 from flask import Blueprint, Flask, Response, current_app, jsonify, request
 
 from whatsthedamage.api.auth_decorators import authenticate_request
@@ -19,29 +16,35 @@ from whatsthedamage.api.helpers import json_error_response
 # v2 routes that intentionally remain public. They expose static
 # reference data (categories, CSV profiles, OpenAPI spec) that carries
 # no user data and may be needed before login.
-PUBLIC_V2_ROUTES: frozenset[str] = frozenset({
-    '/api/v2/categories',
-    '/api/v2/categories/cost-of-living',
-    '/api/v2/csv-profiles',
-    '/api/v2/csv-profiles/<profile_id>',
-    '/api/v2/openapi.json',
-})
+PUBLIC_V2_ROUTES: frozenset[str] = frozenset(
+    {
+        "/api/v2/categories",
+        "/api/v2/categories/cost-of-living",
+        "/api/v2/csv-profiles",
+        "/api/v2/csv-profiles/<profile_id>",
+        "/api/v2/openapi.json",
+    }
+)
 
 # Auth routes that must be reachable without a session.
-PUBLIC_AUTH_ROUTES: frozenset[str] = frozenset({
-    '/api/v2/auth/register',
-    '/api/v2/auth/register/confirm',
-    '/api/v2/auth/login',
-    '/api/v2/auth/reset-password',
-    '/api/v2/auth/csrf-token',
-})
+PUBLIC_AUTH_ROUTES: frozenset[str] = frozenset(
+    {
+        "/api/v2/auth/register",
+        "/api/v2/auth/register/confirm",
+        "/api/v2/auth/login",
+        "/api/v2/auth/reset-password",
+        "/api/v2/auth/csrf-token",
+    }
+)
 
 # Expensive endpoints (file upload + ML processing, statistics
 # recalculation) get a stricter rate-limit bucket.
-HEAVY_ROUTES: frozenset[str] = frozenset({
-    '/api/v2/processing-results',
-    '/api/v2/recalculate-statistics',
-})
+HEAVY_ROUTES: frozenset[str] = frozenset(
+    {
+        "/api/v2/processing-results",
+        "/api/v2/recalculate-statistics",
+    }
+)
 
 API_CSP: str = "default-src 'none'; frame-ancestors 'none'"
 
@@ -67,10 +70,11 @@ def get_client_ip() -> str:
     Returns:
         Client IP address string.
     """
-    forwarded_for = request.headers.get('X-Forwarded-For', '')
+    forwarded_for = request.headers.get("X-Forwarded-For", "")
     if forwarded_for:
-        return str(forwarded_for.split(',')[0].strip())
-    return str(request.remote_addr or '0.0.0.0')
+        return str(forwarded_for.split(",")[0].strip())
+    # "0.0.0.0" is a fallback display value for rate limiting, not a socket bind.
+    return str(request.remote_addr or "0.0.0.0")  # noqa: S104
 
 
 def rate_limit_response(retry_after: int) -> Response:
@@ -86,17 +90,14 @@ def rate_limit_response(retry_after: int) -> Response:
         JSON 429 response.
     """
     response, status_code = json_error_response(
-        f'Too many requests. Try again in {retry_after} seconds.',
-        429,
-        'RATE_LIMIT_EXCEEDED',
-        retry_after
+        f"Too many requests. Try again in {retry_after} seconds.", 429, "RATE_LIMIT_EXCEEDED", retry_after
     )
     response.status_code = status_code
-    response.headers['Retry-After'] = str(retry_after)
+    response.headers["Retry-After"] = str(retry_after)
     return response
 
 
-def _check_api_rate_limit() -> Optional[Response]:
+def _check_api_rate_limit() -> Response | None:
     """Apply general and heavy-endpoint API rate limits.
 
     Every API request counts against the general limit; POST requests
@@ -106,25 +107,25 @@ def _check_api_rate_limit() -> Optional[Response]:
     Returns:
         A 429 response when a limit is exceeded, otherwise None.
     """
-    rate_limit_service = current_app.extensions.get('rate_limit_service')
+    rate_limit_service = current_app.extensions.get("rate_limit_service")
     if rate_limit_service is None:
         return None
 
     client_ip = get_client_ip()
     exceeded, retry_after = rate_limit_service.check_api_rate_limit(
         client_ip,
-        current_app.config['RATE_LIMIT_API_MAX'],
-        current_app.config['RATE_LIMIT_API_WINDOW'],
+        current_app.config["RATE_LIMIT_API_MAX"],
+        current_app.config["RATE_LIMIT_API_WINDOW"],
     )
     if exceeded:
         return rate_limit_response(retry_after)
 
-    rule = request.url_rule.rule if request.url_rule is not None else ''
-    if request.method == 'POST' and rule in HEAVY_ROUTES:
+    rule = request.url_rule.rule if request.url_rule is not None else ""
+    if request.method == "POST" and rule in HEAVY_ROUTES:
         exceeded, retry_after = rate_limit_service.check_api_rate_limit(
-            f'heavy:{client_ip}',
-            current_app.config['RATE_LIMIT_HEAVY_MAX'],
-            current_app.config['RATE_LIMIT_HEAVY_WINDOW'],
+            f"heavy:{client_ip}",
+            current_app.config["RATE_LIMIT_HEAVY_MAX"],
+            current_app.config["RATE_LIMIT_HEAVY_WINDOW"],
         )
         if exceeded:
             return rate_limit_response(retry_after)
@@ -153,30 +154,24 @@ def register_api_middleware(
     """
 
     @bp.before_request
-    def enforce_api_security() -> Any:
-        if request.method == 'OPTIONS':
+    def enforce_api_security() -> "Response | tuple[Response, int] | None":
+        if request.method == "OPTIONS":
             return None
 
         limit_response = _check_api_rate_limit()
         if limit_response is not None:
             return limit_response
 
-        rule = (
-            request.url_rule.rule
-            if request.url_rule is not None
-            else request.path
-        )
+        rule = request.url_rule.rule if request.url_rule is not None else request.path
         if rule in public_routes:
             return None
 
-        if not current_app.extensions.get('auth_service'):
-            return jsonify(
-                {'error': 'Authentication service not available'}
-            ), 500
+        if not current_app.extensions.get("auth_service"):
+            return jsonify({"error": "Authentication service not available"}), 500
 
         result = authenticate_request()
         if not result:
-            return jsonify({'error': 'Authentication required'}), 401
+            return jsonify({"error": "Authentication required"}), 401
 
         request.user, request.session = result  # type: ignore[attr-defined]
         return None
@@ -197,17 +192,17 @@ def register_security_headers(app: Flask) -> None:
 
     @app.after_request
     def set_security_headers(response: Response) -> Response:
-        response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['X-Frame-Options'] = 'DENY'
-        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
-        if request.path.startswith('/api/'):
-            response.headers['Cache-Control'] = 'no-store'
-            response.headers['Content-Security-Policy'] = API_CSP
+        if request.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Content-Security-Policy"] = API_CSP
         else:
-            response.headers['Content-Security-Policy'] = SPA_CSP
+            response.headers["Content-Security-Policy"] = SPA_CSP
 
-        if app.config.get('HSTS_ENABLED'):
-            max_age = app.config.get('HSTS_MAX_AGE', 31536000)
-            response.headers['Strict-Transport-Security'] = f'max-age={max_age}'
+        if app.config.get("HSTS_ENABLED"):
+            max_age = app.config.get("HSTS_MAX_AGE", 31536000)
+            response.headers["Strict-Transport-Security"] = f"max-age={max_age}"
         return response

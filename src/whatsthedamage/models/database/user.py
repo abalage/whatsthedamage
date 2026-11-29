@@ -4,21 +4,12 @@ SQLAlchemy ORM model for storing user account information including
 authentication credentials (hashed).
 """
 
-from datetime import datetime, UTC
-from typing import TYPE_CHECKING
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text
+from datetime import UTC, datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from whatsthedamage.models.database.base import Base
-
-if TYPE_CHECKING:
-    from whatsthedamage.models.database.session import Session
-    from whatsthedamage.models.database.processing_result import ProcessingResult
-    from whatsthedamage.models.database.correction import Correction
-    from whatsthedamage.models.database.transaction import Transaction
-    from whatsthedamage.models.database.shared_correction_contribution import (
-        SharedCorrectionContribution
-    )
 
 
 class User(Base):
@@ -67,7 +58,7 @@ class User(Base):
             SharedCorrectionContribution model.
     """
 
-    __tablename__ = 'users'
+    __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(255), unique=True, nullable=False, index=True)
@@ -86,44 +77,25 @@ class User(Base):
     pending_expires_at = Column(DateTime, nullable=True)
 
     # Relationship to sessions (one-to-many)
-    sessions = relationship(
-        'Session',
-        back_populates='user',
-        cascade='all, delete-orphan',
-        passive_deletes=True
-    )
+    sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
 
     # Relationship to processing results (one-to-many)
     processing_results = relationship(
-        'ProcessingResult',
-        back_populates='user',
-        cascade='all, delete-orphan',
-        passive_deletes=True
+        "ProcessingResult", back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
 
     # Relationship to corrections (one-to-many)
-    corrections = relationship(
-        'Correction',
-        back_populates='user',
-        cascade='all, delete-orphan',
-        passive_deletes=True
-    )
+    corrections = relationship("Correction", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
 
     # Relationship to transactions (one-to-many)
     transactions = relationship(
-        'Transaction',
-        back_populates='user',
-        cascade='all, delete-orphan',
-        passive_deletes=True
+        "Transaction", back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
 
     # Relationship to shared correction contributions (one-to-many).
     # The linkage exists solely for the right to erasure/withdrawal.
     contributions = relationship(
-        'SharedCorrectionContribution',
-        back_populates='user',
-        cascade='all, delete-orphan',
-        passive_deletes=True
+        "SharedCorrectionContribution", back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
 
     def __repr__(self) -> str:

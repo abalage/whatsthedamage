@@ -3,14 +3,17 @@
 This module provides a factory for creating Flask test clients with properly
 configured services and test data for route testing.
 """
+
+from typing import Any
+
 from flask import Flask
-from typing import Dict, Any
+
+from tests.utils.drilldown_test_data_builder import DrilldownTestDataBuilder
 from whatsthedamage.app import create_app
+from whatsthedamage.services.configuration_service import ConfigurationService
 from whatsthedamage.services.response_formatting_service import ResponseFormattingService
 from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
-from whatsthedamage.services.configuration_service import ConfigurationService
-from tests.utils.drilldown_test_data_builder import DrilldownTestDataBuilder
-from typing import Optional
+
 
 class RouteTestFactory:
     """Factory for creating test clients and setting up test data for route testing."""
@@ -22,16 +25,12 @@ class RouteTestFactory:
             Flask test client configured for testing
         """
         app = create_app()
-        app.config['TESTING'] = True
-        app.config['WTF_CSRF_ENABLED'] = False  # Disable CSRF for testing
+        app.config["TESTING"] = True
+        app.config["WTF_CSRF_ENABLED"] = False  # Disable CSRF for testing
 
         return app.test_client()  # type: ignore[return-value]
 
-    def setup_test_data(
-        self,
-        result_id: str = 'test123',
-        account_number: str = 'ACCT12345678'
-    ) -> Dict[str, Any]:
+    def setup_test_data(self, result_id: str = "test123", account_number: str = "ACCT12345678") -> dict[str, Any]:
         """Setup cached data and ID mappings for testing.
 
         Args:
@@ -47,8 +46,9 @@ class RouteTestFactory:
 
         # Get services from app context
         from flask import current_app
-        cache_service = current_app.extensions['cache_service']
-        id_mapping_service = current_app.extensions['id_mapping_service']
+
+        cache_service = current_app.extensions["cache_service"]
+        id_mapping_service = current_app.extensions["id_mapping_service"]
 
         # Setup cache
         cache_service.set(result_id, processing_response)
@@ -58,8 +58,8 @@ class RouteTestFactory:
 
         # Get generated IDs for use in tests
         account_id = id_mapping_service.get_account_id(result_id, account_number)
-        category_ids: Dict[str, Optional[str]] = {}
-        month_ids: Dict[str, Optional[str]] = {}
+        category_ids: dict[str, str | None] = {}
+        month_ids: dict[str, str | None] = {}
 
         # Get the Account for the account
         dt_response = processing_response.data.get(account_number)
@@ -72,12 +72,12 @@ class RouteTestFactory:
                     month_ids[month_ts] = id_mapping_service.get_month_id(month_ts)
 
         return {
-            'result_id': result_id,
-            'account_number': account_number,
-            'account_id': account_id,
-            'category_ids': category_ids,
-            'month_ids': month_ids,
-            'processing_response': processing_response
+            "result_id": result_id,
+            "account_number": account_number,
+            "account_id": account_id,
+            "category_ids": category_ids,
+            "month_ids": month_ids,
+            "processing_response": processing_response,
         }
 
     def create_app_with_test_services(self):  # type: ignore[no-untyped-def]
@@ -94,6 +94,7 @@ class RouteTestFactory:
 
         # Now create service container with the Flask app and register our test services
         from whatsthedamage.services.service_container import ServiceContainer
+
         service_container = ServiceContainer(flask_app=app)
 
         # Override the services we want to test with our specific instances
@@ -106,12 +107,12 @@ class RouteTestFactory:
         )
 
         # Update Flask extensions with our test services
-        app.extensions['configuration_service'] = config_service
-        app.extensions['statistical_analysis_service'] = service_container.get_service(StatisticalAnalysisService)
-        app.extensions['response_formatting_service'] = service_container.get_service(ResponseFormattingService)
+        app.extensions["configuration_service"] = config_service
+        app.extensions["statistical_analysis_service"] = service_container.get_service(StatisticalAnalysisService)
+        app.extensions["response_formatting_service"] = service_container.get_service(ResponseFormattingService)
 
-        app.config['TESTING'] = True
-        app.config['WTF_CSRF_ENABLED'] = False
+        app.config["TESTING"] = True
+        app.config["WTF_CSRF_ENABLED"] = False
 
         return app
 

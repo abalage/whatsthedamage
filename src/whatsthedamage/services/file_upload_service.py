@@ -6,24 +6,25 @@ proper validation, error handling, and cleanup.
 
 Now includes validation functionality that was previously in ValidationService.
 """
-import os
-from typing import Optional, Set, TYPE_CHECKING
-from datetime import datetime
-import magic
 
-from werkzeug.utils import secure_filename
+import os
+from datetime import datetime
+from typing import TYPE_CHECKING, ClassVar, Optional
+
+import magic
 from werkzeug.security import safe_join
+from werkzeug.utils import secure_filename
 
 if TYPE_CHECKING:
     from werkzeug.datastructures import FileStorage
+
     from whatsthedamage.utils.validation import ValidationResult
 
-__all__ = ['FileUploadService', 'FileUploadError']
+__all__ = ["FileUploadError", "FileUploadService"]
 
 
 class FileUploadError(Exception):
     """Exception raised when file upload operations fail."""
-    pass
 
 
 class FileUploadService:
@@ -39,14 +40,9 @@ class FileUploadService:
 
     # CSV files can be text/csv or text/plain (due to encoding edge cases)
     # Config files can be YAML or plain text
-    ALLOWED_MIME_TYPES: Set[str] = {
-        'text/csv',
-        'text/plain',
-        'application/x-yaml',
-        'text/yaml'
-    }
+    ALLOWED_MIME_TYPES: ClassVar[set[str]] = {"text/csv", "text/plain", "application/x-yaml", "text/yaml"}
 
-    def __init__(self, allowed_mime_types: Optional[Set[str]] = None):
+    def __init__(self, allowed_mime_types: set[str] | None = None):
         """Initialize file upload service.
 
         Args:
@@ -66,17 +62,11 @@ class FileUploadService:
         from whatsthedamage.utils.validation import ValidationResult
 
         if not file.filename:
-            return ValidationResult.failure(
-                error_message="No file selected",
-                error_code="NO_FILE_SELECTED"
-            )
+            return ValidationResult.failure(error_message="No file selected", error_code="NO_FILE_SELECTED")
 
         filename = file.filename.strip()
-        if not filename or '..' in filename or '/' in filename or '\\' in filename:
-            return ValidationResult.failure(
-                error_message="Invalid filename",
-                error_code="INVALID_FILENAME"
-            )
+        if not filename or ".." in filename or "/" in filename or "\\" in filename:
+            return ValidationResult.failure(error_message="Invalid filename", error_code="INVALID_FILENAME")
 
         return ValidationResult.success()
 
@@ -96,10 +86,7 @@ class FileUploadService:
         from whatsthedamage.utils.validation import ValidationResult
 
         if not os.path.exists(file_path):
-            return ValidationResult.failure(
-                error_message="File not found",
-                error_code="FILE_NOT_FOUND"
-            )
+            return ValidationResult.failure(error_message="File not found", error_code="FILE_NOT_FOUND")
 
         try:
             mime = magic.Magic(mime=True)
@@ -108,17 +95,16 @@ class FileUploadService:
             if detected_mime not in self._allowed_mime_types:
                 return ValidationResult.failure(
                     error_message="Invalid file type. Only CSV and YAML files are allowed.",
-                    error_code="INVALID_FILE_TYPE"
+                    error_code="INVALID_FILE_TYPE",
                 )
 
             return ValidationResult.success()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - report any validation failure as a ValidationResult
             return ValidationResult.failure(
-                error_message=f"Failed to validate file: {str(e)}",
-                error_code="VALIDATION_FAILED"
+                error_message=f"Failed to validate file: {e!s}", error_code="VALIDATION_FAILED"
             )
 
-    def validate_date_format(self, date_str: Optional[str], date_format: str) -> "ValidationResult":
+    def validate_date_format(self, date_str: str | None, date_format: str) -> "ValidationResult":
         """Validate a date string against a format.
 
         Args:
@@ -140,14 +126,11 @@ class FileUploadService:
             return ValidationResult.failure(
                 error_message=f"Date '{date_str}' must be in {date_format} format",
                 error_code="INVALID_DATE_FORMAT",
-                details={"date": date_str, "expected_format": date_format}
+                details={"date": date_str, "expected_format": date_format},
             )
 
     def validate_date_range(
-        self,
-        start_date: Optional[str],
-        end_date: Optional[str],
-        date_format: str
+        self, start_date: str | None, end_date: str | None, date_format: str
     ) -> "ValidationResult":
         """Validate that start_date is before or equal to end_date.
 
@@ -185,22 +168,16 @@ class FileUploadService:
                 return ValidationResult.failure(
                     error_message="Start date must be before or equal to end date",
                     error_code="INVALID_DATE_RANGE",
-                    details={"start_date": start_date, "end_date": end_date}
+                    details={"start_date": start_date, "end_date": end_date},
                 )
 
             return ValidationResult.success()
         except ValueError as e:
             return ValidationResult.failure(
-                error_message=f"Invalid date format: {str(e)}",
-                error_code="INVALID_DATE_FORMAT"
+                error_message=f"Invalid date format: {e!s}", error_code="INVALID_DATE_FORMAT"
             )
 
-    def save_file(
-        self,
-        file: "FileStorage",
-        upload_folder: str,
-        custom_filename: Optional[str] = None
-    ) -> str:
+    def save_file(self, file: "FileStorage", upload_folder: str, custom_filename: str | None = None) -> str:
         """Save uploaded file securely with validation.
 
         :param file: FileStorage object from Flask/Werkzeug
@@ -212,9 +189,7 @@ class FileUploadService:
         # Validate file upload (filename checks)
         result = self.validate_file_upload(file)
         if not result.is_valid:
-            raise FileUploadError(
-                result.error_message or "File upload validation failed"
-            )
+            raise FileUploadError(result.error_message or "File upload validation failed")
 
         # Ensure upload folder exists
         try:
@@ -226,7 +201,7 @@ class FileUploadService:
         if custom_filename:
             filename = secure_filename(custom_filename)
         else:
-            filename = secure_filename(file.filename or 'upload')
+            filename = secure_filename(file.filename or "upload")
 
         # Use safe_join for secure path resolution (prevents directory traversal)
         file_path = safe_join(upload_folder, filename)
@@ -234,12 +209,12 @@ class FileUploadService:
             raise FileUploadError(f"Invalid file path: {filename}")
 
         # Type narrowing: file_path is definitely str here
-        assert isinstance(file_path, str)
+        assert isinstance(file_path, str)  # noqa: S101 - unreachable (None raises above); narrows type for mypy
 
         # Save the file
         try:
             file.save(file_path)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - wrap any save failure into the domain error
             raise FileUploadError(f"Failed to save file: {e}")
 
         # Validate MIME type after saving
@@ -247,18 +222,13 @@ class FileUploadService:
         if not mime_result.is_valid:
             # Clean up invalid file
             self._safe_remove(file_path)
-            raise FileUploadError(
-                mime_result.error_message or "Invalid file type"
-            )
+            raise FileUploadError(mime_result.error_message or "Invalid file type")
 
         return file_path
 
     def save_files(
-        self,
-        csv_file: "FileStorage",
-        upload_folder: str,
-        config_file: Optional["FileStorage"] = None
-    ) -> tuple[str, Optional[str]]:
+        self, csv_file: "FileStorage", upload_folder: str, config_file: Optional["FileStorage"] = None
+    ) -> tuple[str, str | None]:
         """Save CSV and optional config file.
 
         Convenience method for the common pattern of uploading CSV + config.
@@ -291,7 +261,7 @@ class FileUploadService:
                 self._safe_remove(config_path)
             raise
 
-    def cleanup_files(self, *file_paths: Optional[str]) -> None:
+    def cleanup_files(self, *file_paths: str | None) -> None:
         """Remove uploaded files safely.
 
         :param file_paths: Variable number of file paths to remove (None values ignored)

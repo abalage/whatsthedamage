@@ -4,8 +4,11 @@ This module defines pre-configured CSV profiles for various banks,
 allowing non-technical users to easily configure CSV parsing without
 understanding the full YAML structure.
 """
-from typing import List, Optional
+
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel, Field
+
 from whatsthedamage.config.config import CsvConfig
 
 
@@ -26,6 +29,13 @@ class CsvProfile(BaseModel):
         csv_config: The CsvConfig object containing parsing configuration.
         is_default: Whether this profile should be used as the default.
     """
+
+    if TYPE_CHECKING:
+        # Narrow pydantic's Any-typed inherited fields so the dataclass_transform
+        # synthesized __init__ carries no explicit Any (mypy disallow_any_explicit).
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     id: str = Field(..., description="Unique identifier (e.g., 'otp-hu')")
     name: str = Field(..., description="Display name")
     description: str = Field(default="", description="Optional description")
@@ -35,7 +45,7 @@ class CsvProfile(BaseModel):
 
 
 # Pre-defined CSV profiles for various Hungarian and generic banks
-AVAILABLE_CSV_PROFILES: List[CsvProfile] = [
+AVAILABLE_CSV_PROFILES: list[CsvProfile] = [
     CsvProfile(
         id="kh-hu",
         name="K&H Bank",
@@ -52,15 +62,15 @@ AVAILABLE_CSV_PROFILES: List[CsvProfile] = [
                 "amount": "összeg",
                 "currency": "összeg devizaneme",
                 "account": "könyvelési számla",
-                "notice": "közlemény"
-            }
+                "notice": "közlemény",
+            },
         ),
-        is_default=True
+        is_default=True,
     ),
 ]
 
 
-def get_csv_profile_by_id(profile_id: str) -> Optional[CsvProfile]:
+def get_csv_profile_by_id(profile_id: str) -> CsvProfile | None:
     """Get a CSV profile by its ID.
 
     Args:
@@ -88,7 +98,7 @@ def get_default_csv_profile() -> CsvProfile:
     return AVAILABLE_CSV_PROFILES[0]
 
 
-def get_all_csv_profiles() -> List[CsvProfile]:
+def get_all_csv_profiles() -> list[CsvProfile]:
     """Get all available CSV profiles.
 
     Returns:

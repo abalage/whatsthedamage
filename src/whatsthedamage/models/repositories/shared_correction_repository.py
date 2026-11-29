@@ -7,33 +7,28 @@ account deletion; no application read path exists yet (US-6).
 """
 
 import hashlib
-from datetime import datetime, UTC
-from typing import Optional, cast
+from datetime import UTC, datetime
+from typing import cast
+
+from sqlalchemy import Column
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as SqlAlchemySession
 
-from whatsthedamage.models.database.shared_correction import (
-    SharedCorrection as SharedCorrectionDB
-)
+from whatsthedamage.models.database.shared_correction import SharedCorrection as SharedCorrectionDB
 from whatsthedamage.models.database.shared_correction_contribution import (
-    SharedCorrectionContribution as ContributionDB
+    SharedCorrectionContribution as ContributionDB,
 )
 from whatsthedamage.models.repositories.base_repository import SqlAlchemyBaseRepository
 
 
-class SqlAlchemySharedCorrectionRepository(
-    SqlAlchemyBaseRepository[SharedCorrectionDB]
-):
+class SqlAlchemySharedCorrectionRepository(SqlAlchemyBaseRepository[SharedCorrectionDB]):
     """SQLAlchemy implementation of the shared correction repository.
 
     Provides concrete data access operations for SharedCorrection
     entities using SQLAlchemy ORM.
     """
 
-    def find_by_original_partner_hash(
-        self,
-        partner_hash: str
-    ) -> Optional[SharedCorrectionDB]:
+    def find_by_original_partner_hash(self, partner_hash: str) -> SharedCorrectionDB | None:
         """Find shared correction by original partner hash.
 
         Args:
@@ -43,16 +38,20 @@ class SqlAlchemySharedCorrectionRepository(
             Shared correction entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(SharedCorrectionDB).filter(  # type: ignore[no-any-return]
-                SharedCorrectionDB.original_partner_hash == partner_hash
-            ).first()
+            return (
+                session.query(SharedCorrectionDB)
+                .filter(  # type: ignore[no-any-return]
+                    SharedCorrectionDB.original_partner_hash == partner_hash
+                )
+                .first()
+            )
 
     def create_or_update(
         self,
         original_partner: str,
         corrected_category_id: str,
-        corrected_partner: Optional[str] = None,
-        user_id: Optional[int] = None
+        corrected_partner: str | None = None,
+        user_id: int | None = None,
     ) -> SharedCorrectionDB:
         """Create or update a shared correction.
 
@@ -77,19 +76,13 @@ class SqlAlchemySharedCorrectionRepository(
         Returns:
             The created or updated SharedCorrection entity.
         """
-        partner_hash = hashlib.sha256(
-            original_partner.lower().encode('utf-8')
-        ).hexdigest()
+        partner_hash = hashlib.sha256(original_partner.lower().encode("utf-8")).hexdigest()
 
         with self._write() as session:
             existing = self._find_by_partner_hash(session, partner_hash)
             if existing:
                 return self._apply_existing_contribution(
-                    session,
-                    existing,
-                    corrected_partner,
-                    corrected_category_id,
-                    user_id
+                    session, existing, corrected_partner, corrected_category_id, user_id
                 )
 
             # Create new shared correction; a concurrent insert may
@@ -98,15 +91,13 @@ class SqlAlchemySharedCorrectionRepository(
             shared_correction = SharedCorrectionDB(
                 original_partner_hash=partner_hash,
                 corrected_partner=corrected_partner,
-                corrected_category_id=corrected_category_id
+                corrected_category_id=corrected_category_id,
             )
             session.add(shared_correction)
             try:
                 session.flush()
                 if user_id is not None:
-                    self._record_contribution(
-                        session, user_id, cast(int, shared_correction.id)
-                    )
+                    self._record_contribution(session, user_id, cast(int, shared_correction.id))
                 return shared_correction
             except IntegrityError:
                 session.rollback()
@@ -114,18 +105,10 @@ class SqlAlchemySharedCorrectionRepository(
                 if existing is None:
                     raise
                 return self._apply_existing_contribution(
-                    session,
-                    existing,
-                    corrected_partner,
-                    corrected_category_id,
-                    user_id
+                    session, existing, corrected_partner, corrected_category_id, user_id
                 )
 
-    def _find_by_partner_hash(
-        self,
-        session: SqlAlchemySession,
-        partner_hash: str
-    ) -> Optional[SharedCorrectionDB]:
+    def _find_by_partner_hash(self, session: SqlAlchemySession, partner_hash: str) -> SharedCorrectionDB | None:
         """Find a shared correction by partner hash inside a session.
 
         Args:
@@ -135,17 +118,21 @@ class SqlAlchemySharedCorrectionRepository(
         Returns:
             Shared correction entity if found, None otherwise.
         """
-        return session.query(SharedCorrectionDB).filter(  # type: ignore[no-any-return]
-            SharedCorrectionDB.original_partner_hash == partner_hash
-        ).first()
+        return (
+            session.query(SharedCorrectionDB)
+            .filter(  # type: ignore[no-any-return]
+                SharedCorrectionDB.original_partner_hash == partner_hash
+            )
+            .first()
+        )
 
     def _apply_existing_contribution(
         self,
         session: SqlAlchemySession,
         existing: SharedCorrectionDB,
-        corrected_partner: Optional[str],
+        corrected_partner: str | None,
         corrected_category_id: str,
-        user_id: Optional[int]
+        user_id: int | None,
     ) -> SharedCorrectionDB:
         """Apply a contribution to an existing shared correction.
 
@@ -162,22 +149,14 @@ class SqlAlchemySharedCorrectionRepository(
         Returns:
             The updated SharedCorrection entity.
         """
-        changed = self._apply_contribution(
-            existing,
-            corrected_partner,
-            corrected_category_id
-        )
+        changed = self._apply_contribution(existing, corrected_partner, corrected_category_id)
         if changed and user_id is not None:
             self._record_contribution(session, user_id, cast(int, existing.id))
         session.commit()
         return existing
 
     @staticmethod
-    def _record_contribution(
-        session: SqlAlchemySession,
-        user_id: int,
-        shared_correction_id: Optional[int]
-    ) -> None:
+    def _record_contribution(session: SqlAlchemySession, user_id: int, shared_correction_id: int | None) -> None:
         """Record or increment a user's contribution link row.
 
         Args:
@@ -187,26 +166,25 @@ class SqlAlchemySharedCorrectionRepository(
         """
         if shared_correction_id is None:
             return
-        link = session.query(ContributionDB).filter(
-            ContributionDB.user_id == user_id,
-            ContributionDB.shared_correction_id == shared_correction_id
-        ).first()
+        link = (
+            session.query(ContributionDB)
+            .filter(ContributionDB.user_id == user_id, ContributionDB.shared_correction_id == shared_correction_id)
+            .first()
+        )
         if link:
-            setattr(
-                link, 'contribution_count',
-                int(link.contribution_count) + 1
-            )
+            # Pre-2.0 ORM Column descriptors are typed Column[X]; assignments need narrow casts.
+            link.contribution_count = cast(Column[int], int(link.contribution_count) + 1)
         else:
-            session.add(ContributionDB(
-                user_id=user_id,
-                shared_correction_id=shared_correction_id,
-                contribution_count=1,
-                contributed_at=datetime.now(UTC)
-            ))
+            session.add(
+                ContributionDB(
+                    user_id=user_id,
+                    shared_correction_id=shared_correction_id,
+                    contribution_count=1,
+                    contributed_at=datetime.now(UTC),
+                )
+            )
 
-    def withdraw_links_in_session(
-        self, session: SqlAlchemySession, user_id: int
-    ) -> int:
+    def withdraw_links_in_session(self, session: SqlAlchemySession, user_id: int) -> int:
         """Withdraw a user's contributions inside an existing session.
 
         Subtracts the user's recorded revision counts from the
@@ -223,33 +201,24 @@ class SqlAlchemySharedCorrectionRepository(
         Returns:
             Number of contribution link rows withdrawn.
         """
-        links = session.query(ContributionDB).filter(
-            ContributionDB.user_id == user_id
-        ).all()
+        links = session.query(ContributionDB).filter(ContributionDB.user_id == user_id).all()
 
         for link in links:
-            shared_correction = session.query(
-                SharedCorrectionDB
-            ).filter(
-                SharedCorrectionDB.id == link.shared_correction_id
-            ).first()
+            shared_correction = (
+                session.query(SharedCorrectionDB).filter(SharedCorrectionDB.id == link.shared_correction_id).first()
+            )
             if shared_correction is None:
                 continue
-            remaining = int(shared_correction.contribution_count) \
-                - int(link.contribution_count)
+            remaining = int(shared_correction.contribution_count) - int(link.contribution_count)
             if remaining <= 0:
                 session.delete(shared_correction)
             else:
-                setattr(
-                    shared_correction, 'contribution_count', remaining
-                )
+                shared_correction.contribution_count = cast(Column[int], remaining)
             session.delete(link)
 
         return len(links)
 
-    def delete_links_in_session(
-        self, session: SqlAlchemySession, user_id: int
-    ) -> int:
+    def delete_links_in_session(self, session: SqlAlchemySession, user_id: int) -> int:
         """Delete a user's contribution links inside an existing session.
 
         Used when an account is deleted without a withdrawal request:
@@ -265,16 +234,14 @@ class SqlAlchemySharedCorrectionRepository(
         Returns:
             Number of contribution link rows deleted.
         """
-        result = session.query(ContributionDB).filter(
-            ContributionDB.user_id == user_id
-        ).delete(synchronize_session=False)
+        result = (
+            session.query(ContributionDB).filter(ContributionDB.user_id == user_id).delete(synchronize_session=False)
+        )
         return result  # type: ignore[no-any-return]
 
     @staticmethod
     def _apply_contribution(
-        shared_correction: SharedCorrectionDB,
-        corrected_partner: Optional[str],
-        corrected_category_id: str
+        shared_correction: SharedCorrectionDB, corrected_partner: str | None, corrected_category_id: str
     ) -> bool:
         """Apply a contribution to an existing shared correction.
 
@@ -291,18 +258,12 @@ class SqlAlchemySharedCorrectionRepository(
         """
         values_changed = (
             shared_correction.corrected_partner != corrected_partner
-            or shared_correction.corrected_category_id
-            != corrected_category_id
+            or shared_correction.corrected_category_id != corrected_category_id
         )
         if not values_changed:
             return False
 
-        setattr(shared_correction, 'corrected_partner', corrected_partner)
-        setattr(
-            shared_correction, 'corrected_category_id', corrected_category_id
-        )
-        setattr(
-            shared_correction, 'contribution_count',
-            int(shared_correction.contribution_count) + 1
-        )
+        shared_correction.corrected_partner = cast(Column[str], corrected_partner)
+        shared_correction.corrected_category_id = cast(Column[str], corrected_category_id)
+        shared_correction.contribution_count = cast(Column[int], int(shared_correction.contribution_count) + 1)
         return True

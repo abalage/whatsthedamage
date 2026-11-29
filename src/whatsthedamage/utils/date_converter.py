@@ -1,12 +1,16 @@
-from datetime import datetime, timezone
+"""Date conversion utilities for parsing, formatting, and epoch handling."""
+
+from datetime import UTC, datetime
+
 from dateutil import parser
 
 
 class DateConverter:
+    """Static helpers for converting dates between string, epoch, and datetime forms."""
+
     @staticmethod
     def convert_to_epoch(date_str: str, date_format: str) -> int:
-        """
-        Convert a date string to epoch time.
+        """Convert a date string to epoch time.
 
         :param date_str: The date string to convert.
         :param date_format: The format of the date string (e.g., '%Y.%m.%d').
@@ -15,7 +19,7 @@ class DateConverter:
         """
         if date_str:
             try:
-                date_obj = datetime.strptime(date_str, date_format).replace(tzinfo=timezone.utc)
+                date_obj = datetime.strptime(date_str, date_format).replace(tzinfo=UTC)
                 return int(date_obj.timestamp())
             except ValueError:
                 raise ValueError(f"Invalid date format for '{date_str}'")
@@ -23,8 +27,7 @@ class DateConverter:
 
     @staticmethod
     def convert_from_epoch(epoch: float, date_format: str) -> str:
-        """
-        Convert an epoch time to a date string.
+        """Convert an epoch time to a date string.
 
         :param epoch: The epoch time to convert.
         :param date_format: The format to convert the epoch time to (e.g., '%Y.%m.%d').
@@ -33,7 +36,7 @@ class DateConverter:
         """
         if epoch:
             try:
-                date_obj = datetime.fromtimestamp(epoch, tz=timezone.utc)
+                date_obj = datetime.fromtimestamp(epoch, tz=UTC)
                 return date_obj.strftime(date_format)
             except (ValueError, OverflowError, OSError):
                 raise ValueError(f"Invalid epoch value '{epoch}'")
@@ -41,8 +44,7 @@ class DateConverter:
 
     @staticmethod
     def convert_month_number_to_name(month_number: int) -> str:
-        """
-        Convert a month number to its month name.
+        """Convert a month number to its month name.
 
         Note: This now returns plain English month names.
         For localized month names, frontend should format timestamps using browser locale.
@@ -73,8 +75,7 @@ class DateConverter:
 
     @staticmethod
     def convert_date_format(date_str: str, date_format: str) -> str:
-        """
-        Convert a date string to the specified format.
+        """Convert a date string to the specified format.
 
         :param date_str: The date string to convert.
         :param date_format: The format to convert the date string to (e.g., '%Y-%m-%d').
@@ -89,8 +90,7 @@ class DateConverter:
 
     @staticmethod
     def parse_to_datetime(date_value: str, date_format: str) -> datetime:
-        """
-        Parse a date string into a naive datetime using the provided format.
+        """Parse a date string into a naive datetime using the provided format.
 
         :raises ValueError: If parsing fails or date_value is empty.
         :return: datetime object (naive)
@@ -105,9 +105,7 @@ class DateConverter:
 
     @staticmethod
     def start_of_month_epoch(date_value: str, date_format: str) -> int:
-        """
-        Return the epoch timestamp (int) for the first day of the month
-        of the given date string.
+        """Return the epoch timestamp (int) for the first day of the month of the given date string.
 
         This is a small, generic primitive: it does not apply any business
         display formatting and only returns a canonical epoch.
@@ -119,8 +117,7 @@ class DateConverter:
 
     @staticmethod
     def get_year(date_value: str, date_format: str) -> int:
-        """
-        Return the year (int) for the provided date string.
+        """Return the year (int) for the provided date string.
 
         :raises ValueError: If parsing fails.
         """
@@ -129,8 +126,7 @@ class DateConverter:
 
     @staticmethod
     def get_month(date_value: str, date_format: str) -> int:
-        """
-        Return the month number (1-12) for the provided date string.
+        """Return the month number (1-12) for the provided date string.
 
         :raises ValueError: If parsing fails.
         """
@@ -138,7 +134,7 @@ class DateConverter:
         return dt.month
 
     @staticmethod
-    def parse_to_datetime_utc(date_value: str | int | float) -> datetime:
+    def parse_to_datetime_utc(date_value: str | float) -> datetime:
         """Parse date string or epoch to naive datetime (UTC).
 
         Accepts:
@@ -152,27 +148,26 @@ class DateConverter:
             ValueError: If date_value cannot be parsed
         """
         # Handle epoch timestamp (as string or numeric)
-        if isinstance(date_value, (int, float)) or (isinstance(date_value, str) and date_value.lstrip('-').isdigit()):
+        if isinstance(date_value, (int, float)) or (isinstance(date_value, str) and date_value.lstrip("-").isdigit()):
             timestamp = int(date_value)
-            return datetime.fromtimestamp(timestamp, tz=timezone.utc).replace(tzinfo=None)
+            return datetime.fromtimestamp(timestamp, tz=UTC).replace(tzinfo=None)
 
         # Handle ISO format (YYYY-MM-DD)
         try:
-            return datetime.strptime(date_value, '%Y-%m-%d')
+            return datetime.strptime(date_value, "%Y-%m-%d")
         except ValueError:
             pass
 
         # Handle other formats (could extend as needed)
         # For CSV formats, use parse_to_datetime() with format parameter
         try:
-            return DateConverter.parse_to_datetime(date_value, '%Y-%m-%d')
+            return DateConverter.parse_to_datetime(date_value, "%Y-%m-%d")
         except ValueError:
             raise ValueError(f"Cannot parse date: {date_value}")
 
     @staticmethod
     def ensure_utc(value: datetime) -> datetime:
-        """
-        Normalize a possibly naive datetime (e.g. from SQLite) to UTC.
+        """Normalize a possibly naive datetime (e.g. from SQLite) to UTC.
 
         Values that already carry timezone information are returned
         unchanged; naive values are assumed to be UTC.
@@ -181,5 +176,5 @@ class DateConverter:
         :return: The datetime with UTC timezone information.
         """
         if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
+            return value.replace(tzinfo=UTC)
         return value

@@ -11,7 +11,7 @@ import pytest
 class TestApiFixtureDatabaseIsolation:
     """Ensure API test clients never connect to the default database."""
 
-    @pytest.mark.parametrize('fixture_name', ['api_client', 'api_client_with_mock'])
+    @pytest.mark.parametrize("fixture_name", ["api_client", "api_client_with_mock"])
     def test_client_uses_isolated_database(self, request, fixture_name):
         """Assert the test client's engine does not point at app.db.
 
@@ -21,10 +21,10 @@ class TestApiFixtureDatabaseIsolation:
             development instances.
         """
         client = request.getfixturevalue(fixture_name)
-        engine = client.application.extensions['db_engine']
+        engine = client.application.extensions["db_engine"]
         database_url = str(engine.url)
-        assert 'app.db' not in database_url
-        assert database_url.startswith('sqlite:///')
+        assert "app.db" not in database_url
+        assert database_url.startswith("sqlite:///")
 
     def test_environment_variable_is_restored(self):
         """Assert WHATSTHEDAMAGE_DATABASE_URI is restored after teardown.
@@ -34,13 +34,14 @@ class TestApiFixtureDatabaseIsolation:
             client is active and must restore the previous value afterwards.
         """
         import os
+
         from tests.api_fixtures import _create_test_client
 
-        previous_uri = 'sqlite:///custom-test.db'
-        os.environ['WHATSTHEDAMAGE_DATABASE_URI'] = previous_uri
+        previous_uri = "sqlite:///custom-test.db"
+        os.environ["WHATSTHEDAMAGE_DATABASE_URI"] = previous_uri
         try:
             with _create_test_client():
-                assert os.environ['WHATSTHEDAMAGE_DATABASE_URI'] != previous_uri
-            assert os.environ['WHATSTHEDAMAGE_DATABASE_URI'] == previous_uri
+                assert os.environ["WHATSTHEDAMAGE_DATABASE_URI"] != previous_uri
+            assert os.environ["WHATSTHEDAMAGE_DATABASE_URI"] == previous_uri
         finally:
-            os.environ.pop('WHATSTHEDAMAGE_DATABASE_URI', None)
+            os.environ.pop("WHATSTHEDAMAGE_DATABASE_URI", None)

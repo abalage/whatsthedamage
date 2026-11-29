@@ -11,12 +11,13 @@ Architecture Patterns:
 - Template Method: Common structure, variant implementations
 - DRY Principle: Single implementation for formatting and response building operations
 """
+
 import json
+from typing import Any
 
 import pandas as pd
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
-from whatsthedamage.models.api.common import ErrorResponse, ProcessingMetadata
+from whatsthedamage.models.api.common import ProcessingMetadata
 from whatsthedamage.models.api.requests import ProcessingRequest
 from whatsthedamage.models.api.responses import (
     CellUrlInfo,
@@ -37,9 +38,6 @@ from whatsthedamage.services.statistical_analysis_service import (
 )
 from whatsthedamage.utils.logging import get_logger
 
-if TYPE_CHECKING:
-    from flask import Response
-
 
 class ResponseFormattingService:
     """Service for formatting data and building responses.
@@ -56,7 +54,7 @@ class ResponseFormattingService:
     Account aware.
     """
 
-    def __init__(self, statistical_analysis_service: Optional[StatisticalAnalysisService] = None) -> None:
+    def __init__(self, statistical_analysis_service: StatisticalAnalysisService | None = None) -> None:
         """Initialize the response formatting service."""
         self.statistical_analysis_service = statistical_analysis_service
         self._categories_header = "Categories"
@@ -73,17 +71,10 @@ class ResponseFormattingService:
         :param account_number: Raw account ID string
         :return: Formatted account ID with dashes every 8 digits
         """
-        formatted_id = '-'.join(
-                    account_number[i:i+8]
-                    for i in range(0, len(account_number), 8)
-                )
+        formatted_id = "-".join(account_number[i : i + 8] for i in range(0, len(account_number), 8))
         return formatted_id
 
-    def format_as_html_table(
-        self,
-        data: Dict[str, Dict[str, float]],
-        nowrap: bool = False
-    ) -> str:
+    def format_as_html_table(self, data: dict[str, dict[str, float]], nowrap: bool = False) -> str:
         """Format data as HTML table with optional sorting.
 
         :param data: Data dictionary where outer keys are column headers (time periods),
@@ -98,11 +89,11 @@ class ResponseFormattingService:
             >>> assert "150.5" in html
         """
         # Configure pandas display options
-        pd.set_option('display.max_columns', None)
-        pd.set_option('display.max_rows', None)
-        pd.set_option('display.width', 130)
+        pd.set_option("display.max_columns", None)
+        pd.set_option("display.max_rows", None)
+        pd.set_option("display.width", 130)
         if nowrap:
-            pd.set_option('display.expand_frame_repr', False)
+            pd.set_option("display.expand_frame_repr", False)
 
         # Create DataFrame from data
         df = pd.DataFrame(data)
@@ -117,14 +108,14 @@ class ResponseFormattingService:
         html = df.to_html(border=0)
 
         # Replace empty header with categories header
-        html = html.replace('<th></th>', f'<th>{self._categories_header}</th>', 1)
+        html = html.replace("<th></th>", f"<th>{self._categories_header}</th>", 1)
 
         return html
 
     def format_as_csv(
         self,
-        data: Dict[str, Dict[str, float]],
-        delimiter: str = ',',
+        data: dict[str, dict[str, float]],
+        delimiter: str = ",",
     ) -> str:
         """Format data as CSV string.
 
@@ -147,11 +138,7 @@ class ResponseFormattingService:
         # Convert to CSV string
         return df.to_csv(sep=delimiter)
 
-    def format_as_string(
-        self,
-        data: Dict[str, Dict[str, float]],
-        nowrap: bool = False
-    ) -> str:
+    def format_as_string(self, data: dict[str, dict[str, float]], nowrap: bool = False) -> str:
         """Format data as plain string for console output.
 
         :param data: Data dictionary where outer keys are column headers (time periods),
@@ -166,11 +153,11 @@ class ResponseFormattingService:
             >>> assert "Grocery" in text and "150.5" in text
         """
         # Configure pandas display options
-        pd.set_option('display.max_columns', None)
-        pd.set_option('display.max_rows', None)
-        pd.set_option('display.width', 130)
+        pd.set_option("display.max_columns", None)
+        pd.set_option("display.max_rows", None)
+        pd.set_option("display.width", 130)
         if nowrap:
-            pd.set_option('display.expand_frame_repr', False)
+            pd.set_option("display.expand_frame_repr", False)
 
         # Create DataFrame
         df = pd.DataFrame(data)
@@ -179,11 +166,7 @@ class ResponseFormattingService:
 
         return df.to_string()
 
-    def format_as_json(
-        self,
-        data: Dict[str, Any],
-        pretty: bool = False
-    ) -> str:
+    def format_as_json(self, data: dict[str, Any], pretty: bool = False) -> str:
         """Format data as JSON string.
 
         :param data: Data dictionary to serialize
@@ -202,10 +185,10 @@ class ResponseFormattingService:
 
     def format_for_output(
         self,
-        data: Dict[str, Dict[str, float]],
-        output_format: Optional[str] = None,
-        output_file: Optional[str] = None,
-        nowrap: bool = False
+        data: dict[str, dict[str, float]],
+        output_format: str | None = None,
+        output_file: str | None = None,
+        nowrap: bool = False,
     ) -> str:
         """Format data for various output types (HTML, CSV file, or console string).
 
@@ -229,31 +212,19 @@ class ResponseFormattingService:
             >>> # Console string
             >>> text = service.format_for_output(data)
         """
-        if output_format == 'html':
-            return self.format_as_html_table(
-                data,
-                nowrap=nowrap
-            )
+        if output_format == "html":
+            return self.format_as_html_table(data, nowrap=nowrap)
         elif output_file:
             # Save to file and return CSV
-            csv = self.format_as_csv(
-                data,
-                delimiter=';'
-            )
-            with open(output_file, 'w') as f:
+            csv = self.format_as_csv(data, delimiter=";")
+            with open(output_file, "w") as f:
                 f.write(csv)
             return csv
         else:
-            return self.format_as_string(
-                data,
-                nowrap=nowrap
-            )
+            return self.format_as_string(data, nowrap=nowrap)
 
     def format_datatables_as_html_table(
-        self,
-        dt_responses: Dict[str, "Account"],
-        account_id: Optional[str] = None,
-        nowrap: bool = False
+        self, dt_responses: dict[str, "Account"], account_id: str | None = None, nowrap: bool = False
     ) -> str:
         """Format Account as HTML table.
 
@@ -273,19 +244,16 @@ class ResponseFormattingService:
         summary_data: SummaryData = SummaryData.from_datatable_response(
             dt_response=dt_responses[selected_account_id],
             account_id=selected_account_id,
-            include_calculated=True  # Include Balance and Total Spendings rows
+            include_calculated=True,  # Include Balance and Total Spendings rows
         )
 
-        return self.format_as_html_table(
-            data=summary_data.summary,
-            nowrap=nowrap
-        )
+        return self.format_as_html_table(data=summary_data.summary, nowrap=nowrap)
 
     def format_datatables_as_csv(
         self,
-        dt_responses: Dict[str, "Account"],
-        account_id: Optional[str] = None,
-        delimiter: str = ',',
+        dt_responses: dict[str, "Account"],
+        account_id: str | None = None,
+        delimiter: str = ",",
     ) -> str:
         """Format Account as CSV string.
 
@@ -303,20 +271,15 @@ class ResponseFormattingService:
 
         # Extract summary for selected account
         summary_data: SummaryData = SummaryData.from_datatable_response(
-            dt_response=dt_responses[selected_account_id],
-            account_id=selected_account_id,
-            include_calculated=False
+            dt_response=dt_responses[selected_account_id], account_id=selected_account_id, include_calculated=False
         )
 
-        return self.format_as_csv(
-            data=summary_data.summary,
-            delimiter=delimiter
-        )
+        return self.format_as_csv(data=summary_data.summary, delimiter=delimiter)
 
     def format_datatables_as_string(
         self,
-        dt_responses: Dict[str, "Account"],
-        account_id: Optional[str] = None,
+        dt_responses: dict[str, "Account"],
+        account_id: str | None = None,
         nowrap: bool = False,
     ) -> str:
         """Format Account as plain string for console output.
@@ -337,7 +300,7 @@ class ResponseFormattingService:
         summary_data: SummaryData = SummaryData.from_datatable_response(
             dt_response=dt_responses[selected_account_id],
             account_id=selected_account_id,
-            include_calculated=True  # Include Balance and Total Spendings rows
+            include_calculated=True,  # Include Balance and Total Spendings rows
         )
 
         return self.format_as_string(
@@ -347,11 +310,11 @@ class ResponseFormattingService:
 
     def format_datatables_for_output(
         self,
-        dt_responses: Dict[str, "Account"],
-        account_id: Optional[str] = None,
-        output_format: Optional[str] = None,
-        output_file: Optional[str] = None,
-        nowrap: bool = False
+        dt_responses: dict[str, "Account"],
+        account_id: str | None = None,
+        output_format: str | None = None,
+        output_file: str | None = None,
+        nowrap: bool = False,
     ) -> str:
         """Format Account for various output types.
 
@@ -374,22 +337,19 @@ class ResponseFormattingService:
         summary_data: SummaryData = SummaryData.from_datatable_response(
             dt_response=dt_responses[selected_account_id],
             account_id=selected_account_id,
-            include_calculated=True  # Include Balance and Total Spendings rows
+            include_calculated=True,  # Include Balance and Total Spendings rows
         )
 
         return self.format_for_output(
-            data=summary_data.summary,
-            output_format=output_format,
-            output_file=output_file,
-            nowrap=nowrap
+            data=summary_data.summary, output_format=output_format, output_file=output_file, nowrap=nowrap
         )
 
     def format_all_accounts_for_output(
         self,
-        dt_responses: Dict[str, "Account"],
-        output_format: Optional[str] = None,
-        output_file: Optional[str] = None,
-        nowrap: bool = False
+        dt_responses: dict[str, "Account"],
+        output_format: str | None = None,
+        output_file: str | None = None,
+        nowrap: bool = False,
     ) -> str:
         """Format all accounts for output using existing formatters.
 
@@ -423,27 +383,29 @@ class ResponseFormattingService:
                 account_id=account_id,
                 output_format=output_format,
                 output_file=None,  # Handle file writing at end
-                nowrap=nowrap
+                nowrap=nowrap,
             )
             outputs.append(output)
 
         # Combine all outputs
-        result = '\n\n'.join(outputs) if has_multiple_accounts else outputs[0]
+        result = "\n\n".join(outputs) if has_multiple_accounts else outputs[0]
 
         # Handle file output once at the end
         if output_file:
-            with open(output_file, 'w') as f:
+            with open(output_file, "w") as f:
                 f.write(result)
 
         return result
 
-    def _convert_metadata_to_highlights_dict(self, statistical_metadata: 'StatisticalMetadata') -> Dict[str, List[str]]:
+    def _convert_metadata_to_highlights_dict(
+        self, statistical_metadata: "StatisticalMetadata"
+    ) -> dict[str, list[str]]:
         """Convert StatisticalMetadata to the highlights dict format expected by templates.
 
         :param statistical_metadata: StatisticalMetadata containing CellHighlight objects
         :return: Dictionary of highlights keyed by row_id, with list of highlight types
         """
-        highlights_dict: Dict[str, List[str]] = {}
+        highlights_dict: dict[str, list[str]] = {}
         for highlight in statistical_metadata.highlights:
             if highlight.row_id not in highlights_dict:
                 highlights_dict[highlight.row_id] = []
@@ -451,10 +413,8 @@ class ResponseFormattingService:
         return highlights_dict
 
     def prepare_accounts_for_template(
-        self,
-        dt_responses: Dict[str, "Account"],
-        statistical_metadata: StatisticalMetadata
-    ) -> Dict[str, Any]:
+        self, dt_responses: dict[str, "Account"], statistical_metadata: StatisticalMetadata
+    ) -> dict[str, Any]:
         """Prepare accounts data for Jinja2 template rendering.
 
         Provides structured data that templates can iterate over, including
@@ -472,10 +432,7 @@ class ResponseFormattingService:
             dt_response = dt_responses[account_id]
 
             # Format account number (add dash every 8 digits)
-            formatted_id = '-'.join(
-                account_id[i:i+8]
-                for i in range(0, len(account_id), 8)
-            )
+            formatted_id = "-".join(account_id[i : i + 8] for i in range(0, len(account_id), 8))
 
             # Filter highlights to only include those that belong to this account
             # This prevents JSON serialization errors by ensuring all row_ids exist in current account
@@ -485,25 +442,23 @@ class ResponseFormattingService:
                 if row_id in existing_row_ids:
                     filtered_highlights[row_id] = highlight_types
 
-            accounts.append({
-                'id': account_id,
-                'formatted_id': formatted_id,
-                'currency': dt_response.currency,
-                'dt_response': dt_response,
-                'highlights': filtered_highlights,
-            })
+            accounts.append(
+                {
+                    "id": account_id,
+                    "formatted_id": formatted_id,
+                    "currency": dt_response.currency,
+                    "dt_response": dt_response,
+                    "highlights": filtered_highlights,
+                }
+            )
 
         return {
-            'accounts': accounts,
-            'highlights': all_highlights_combined,  # Combined highlights for all accounts
-            'has_multiple_accounts': len(accounts) > 1
+            "accounts": accounts,
+            "highlights": all_highlights_combined,  # Combined highlights for all accounts
+            "has_multiple_accounts": len(accounts) > 1,
         }
 
-    def _select_account(
-        self,
-        dt_responses: Dict[str, "Account"],
-        account_id: Optional[str] = None
-    ) -> str:
+    def _select_account(self, dt_responses: dict[str, "Account"], account_id: str | None = None) -> str:
         """Select and validate account from Account dict.
 
         :param dt_responses: Dict mapping account_id to Account
@@ -519,7 +474,7 @@ class ResponseFormattingService:
         # If account_id not specified, validate single account
         if account_id is None:
             if len(dt_responses) > 1:
-                available_accounts = ', '.join(dt_responses.keys())
+                available_accounts = ", ".join(dt_responses.keys())
                 raise ValueError(
                     f"Multiple accounts found ({len(dt_responses)}) but no account_id specified. "
                     f"Available accounts: {available_accounts}. "
@@ -530,10 +485,9 @@ class ResponseFormattingService:
 
         # Validate account_id exists
         if account_id not in dt_responses:
-            available_accounts = ', '.join(dt_responses.keys())
+            available_accounts = ", ".join(dt_responses.keys())
             raise ValueError(
-                f"Account '{account_id}' not found in responses. "
-                f"Available accounts: {available_accounts}."
+                f"Account '{account_id}' not found in responses. Available accounts: {available_accounts}."
             )
 
         return account_id
@@ -542,11 +496,11 @@ class ResponseFormattingService:
 
     def build_api_detailed_response(
         self,
-        account_response: Dict[str, "Account"],
-        metadata: Dict[str, Any] | ProcessingMetadata,
+        account_response: dict[str, "Account"],
+        metadata: dict[str, Any] | ProcessingMetadata,
         params: ProcessingRequest,
         processing_time: float,
-        result_id: str
+        result_id: str,
     ) -> DetailedResponse:
         """Build standardized API detailed response.
 
@@ -576,7 +530,7 @@ class ResponseFormattingService:
 
         # Handle both ProcessingMetadata object and dict for backward compatibility
         if isinstance(metadata, dict):
-            row_count = metadata.get('row_count', 0)
+            row_count = metadata.get("row_count", 0)
         else:
             # Assume it's a ProcessingMetadata object
             row_count = metadata.row_count
@@ -588,14 +542,11 @@ class ResponseFormattingService:
                 processing_time=processing_time,
                 ml_enabled=params.ml_enabled,
                 result_id=result_id,
-                date_range=self._build_date_range(params)
-            )
+                date_range=self._build_date_range(params),
+            ),
         )
 
-    def format_processing_response_for_frontend(
-        self,
-        cached_result: ProcessingResponse | None
-    ) -> ResultsApiResponse:
+    def format_processing_response_for_frontend(self, cached_result: ProcessingResponse | None) -> ResultsApiResponse:
         """Convert cached ProcessingResponse to frontend-expected format.
 
         Extracts account data, highlights, and drilldown URLs from a cached
@@ -617,23 +568,21 @@ class ResponseFormattingService:
             Now uses the unified Account model directly from ProcessingResponse.
         """
         if cached_result is None:
-            raise ValueError('Result data not found or expired.')
+            raise ValueError("Result data not found or expired.")
 
         highlights_dict = self._convert_highlights(cached_result)
 
         # Since ProcessingResponse.data is now Dict[str, Account], we can use accounts directly
         # But we still need to generate drilldown URLs
-        accounts_list: List[Account] = []
-        drilldown_urls_dict: Dict[str, DrilldownUrls] = {}
+        accounts_list: list[Account] = []
+        drilldown_urls_dict: dict[str, DrilldownUrls] = {}
 
-        if (not hasattr(cached_result, 'data') or
-            not isinstance(cached_result.data, dict) or
-            not cached_result.data):
+        if not hasattr(cached_result, "data") or not isinstance(cached_result.data, dict) or not cached_result.data:
             return ResultsApiResponse(
                 result_id=cached_result.result_id,
                 accounts=accounts_list,
                 highlights=highlights_dict,
-                drilldown_urls_by_account=drilldown_urls_dict
+                drilldown_urls_by_account=drilldown_urls_dict,
             )
 
         for account_id, account in cached_result.data.items():
@@ -653,18 +602,16 @@ class ResponseFormattingService:
             result_id=cached_result.result_id,
             accounts=accounts_list,
             highlights=highlights_dict,
-            drilldown_urls_by_account=drilldown_urls_dict
+            drilldown_urls_by_account=drilldown_urls_dict,
         )
 
-    def _convert_highlights(
-        self, cached_result: ProcessingResponse
-    ) -> Dict[str, Any]:
+    def _convert_highlights(self, cached_result: ProcessingResponse) -> dict[str, Any]:
         """Convert highlights from cached result metadata."""
-        if hasattr(cached_result, 'statistical_metadata'):
+        if hasattr(cached_result, "statistical_metadata"):
             return self._convert_metadata_to_highlights_dict(cached_result.statistical_metadata)
         return {}
 
-    def _convert_aggregated_rows_to_frontend(self, aggregated_rows: List[Any]) -> List[Dict[str, Any]]:
+    def _convert_aggregated_rows_to_frontend(self, aggregated_rows: list[Any]) -> list[dict[str, Any]]:
         """Convert aggregated rows to frontend-compatible dict format.
 
         This is used for drilldown URL generation which expects the old dt_response format.
@@ -675,44 +622,44 @@ class ResponseFormattingService:
         Returns:
             List of dicts in the format expected by drilldown URL generation
         """
-        dt_response_data: List[Dict[str, Any]] = []
+        dt_response_data: list[dict[str, Any]] = []
 
         for row in aggregated_rows:
             details_array = []
-            if hasattr(row, 'details') and row.details:
+            if hasattr(row, "details") and row.details:
                 for detail in row.details:
-                    details_array.append({
-                        'date': {'display': detail.date.display},
-                        'amount': {'display': detail.amount.display},
-                        'merchant': detail.merchant,
-                        'currency': detail.currency if hasattr(detail, 'currency') else '',
-                        'type': detail.type if hasattr(detail, 'type') else '',
-                        'confidence': detail.confidence if hasattr(detail, 'confidence') else None,
-                        'notice': detail.notice if hasattr(detail, 'notice') else None,
-                        'row_id': detail.row_id if hasattr(detail, 'row_id') else ''
-                    })
+                    details_array.append(
+                        {
+                            "date": {"display": detail.date.display},
+                            "amount": {"display": detail.amount.display},
+                            "merchant": detail.merchant,
+                            "currency": detail.currency if hasattr(detail, "currency") else "",
+                            "type": detail.type if hasattr(detail, "type") else "",
+                            "confidence": detail.confidence if hasattr(detail, "confidence") else None,
+                            "notice": detail.notice if hasattr(detail, "notice") else None,
+                            "row_id": detail.row_id if hasattr(detail, "row_id") else "",
+                        }
+                    )
 
-            dt_response_data.append({
-                'category_id': row.category_id,
-                'date': {'display': row.date.display, 'timestamp': row.date.timestamp},
-                'total': {'display': row.total.display, 'raw': row.total.raw},
-                'details': details_array,
-                'row_id': row.row_id
-            })
+            dt_response_data.append(
+                {
+                    "category_id": row.category_id,
+                    "date": {"display": row.date.display, "timestamp": row.date.timestamp},
+                    "total": {"display": row.total.display, "raw": row.total.raw},
+                    "details": details_array,
+                    "row_id": row.row_id,
+                }
+            )
 
         return dt_response_data
 
     def _generate_drilldown_urls(
-        self,
-        result_id: str,
-        account_id: str,
-        account_data: Any,
-        dt_response_data: List[Dict[str, Any]]
+        self, result_id: str, account_id: str, account_data: Any, dt_response_data: list[dict[str, Any]]
     ) -> DrilldownUrls:
         """Generate drilldown URLs for an account, using service if available."""
-        category_urls: Dict[str, DrilldownUrlInfo] = {}
-        month_urls: Dict[str, MonthUrlInfo] = {}
-        cell_urls: Dict[str, CellUrlInfo] = {}
+        category_urls: dict[str, DrilldownUrlInfo] = {}
+        month_urls: dict[str, MonthUrlInfo] = {}
+        cell_urls: dict[str, CellUrlInfo] = {}
 
         drilldown_urls_generated = self._generate_drilldown_urls_with_service(
             result_id, account_id, account_data, category_urls, month_urls, cell_urls
@@ -720,15 +667,11 @@ class ResponseFormattingService:
 
         if not drilldown_urls_generated:
             self._generate_drilldown_urls_fallback(
-                result_id, account_id, dt_response_data,
-                category_urls, month_urls, cell_urls
+                result_id, account_id, dt_response_data, category_urls, month_urls, cell_urls
             )
 
         return DrilldownUrls(
-            account_id=account_id,
-            category_urls=category_urls,
-            month_urls=month_urls,
-            cell_urls=cell_urls
+            account_id=account_id, category_urls=category_urls, month_urls=month_urls, cell_urls=cell_urls
         )
 
     def _generate_drilldown_urls_with_service(
@@ -736,17 +679,18 @@ class ResponseFormattingService:
         result_id: str,
         account_id: str,
         account_data: Any,
-        category_urls: Dict[str, DrilldownUrlInfo],
-        month_urls: Dict[str, MonthUrlInfo],
-        cell_urls: Dict[str, CellUrlInfo]
+        category_urls: dict[str, DrilldownUrlInfo],
+        month_urls: dict[str, MonthUrlInfo],
+        cell_urls: dict[str, CellUrlInfo],
     ) -> bool:
         """Try to generate drilldown URLs using DrilldownResponseService."""
         try:
             from flask import current_app
-            if not hasattr(current_app, 'extensions'):
+
+            if not hasattr(current_app, "extensions"):
                 return False
 
-            drilldown_response_service = current_app.extensions.get('drilldown_response_service')
+            drilldown_response_service = current_app.extensions.get("drilldown_response_service")
             if not drilldown_response_service:
                 return False
 
@@ -755,11 +699,11 @@ class ResponseFormattingService:
             )
 
             # Convert dict URLs to DTOs
-            for cat, cat_info in account_drilldown_urls.get('category_urls', {}).items():
+            for cat, cat_info in account_drilldown_urls.get("category_urls", {}).items():
                 category_urls[cat] = DrilldownUrlInfo(**cat_info)
-            for month, month_info in account_drilldown_urls.get('month_urls', {}).items():
+            for month, month_info in account_drilldown_urls.get("month_urls", {}).items():
                 month_urls[month] = MonthUrlInfo(**month_info)
-            for cell, cell_info in account_drilldown_urls.get('cell_urls', {}).items():
+            for cell, cell_info in account_drilldown_urls.get("cell_urls", {}).items():
                 cell_urls[cell] = CellUrlInfo(**cell_info)
 
             return True
@@ -771,39 +715,39 @@ class ResponseFormattingService:
         self,
         result_id: str,
         account_id: str,
-        dt_response_data: List[Dict[str, Any]],
-        category_urls: Dict[str, DrilldownUrlInfo],
-        month_urls: Dict[str, MonthUrlInfo],
-        cell_urls: Dict[str, CellUrlInfo]
+        dt_response_data: list[dict[str, Any]],
+        category_urls: dict[str, DrilldownUrlInfo],
+        month_urls: dict[str, MonthUrlInfo],
+        cell_urls: dict[str, CellUrlInfo],
     ) -> None:
         """Generate fallback drilldown URLs when service is not available."""
         for row_data in dt_response_data:
-            category = str(row_data.get('category', ''))
-            month_ts = str(row_data.get('date', {}).get('timestamp', ''))
-            row_id = str(row_data.get('row_id', ''))
+            category = str(row_data.get("category", ""))
+            month_ts = str(row_data.get("date", {}).get("timestamp", ""))
+            row_id = str(row_data.get("row_id", ""))
 
             if category and category not in category_urls:
                 category_urls[category] = DrilldownUrlInfo(
                     category_url=f"/results/{result_id}/accounts/{account_id}/categories/{category}/months",
-                    category_id=category
+                    category_id=category,
                 )
 
             if month_ts and month_ts not in month_urls:
                 month_urls[month_ts] = MonthUrlInfo(
                     month_url=f"/results/{result_id}/accounts/{account_id}/months/{month_ts}/categories",
-                    month_id=month_ts
+                    month_id=month_ts,
                 )
 
             if row_id and category and month_ts:
                 cell_urls[row_id] = CellUrlInfo(
                     cell_url=f"/results/{result_id}/accounts/{account_id}/categories/{category}/months/{month_ts}/transactions",
                     category_id=category,
-                    month_id=month_ts
+                    month_id=month_ts,
                 )
 
     # Private helper methods
 
-    def _build_date_range(self, params: ProcessingRequest) -> Optional[Dict[str, str]]:
+    def _build_date_range(self, params: ProcessingRequest) -> dict[str, str] | None:
         """Build date range dictionary from parameters.
 
         Args:
@@ -817,8 +761,8 @@ class ResponseFormattingService:
 
         date_range = {}
         if params.start_date:
-            date_range['start'] = params.start_date
+            date_range["start"] = params.start_date
         if params.end_date:
-            date_range['end'] = params.end_date
+            date_range["end"] = params.end_date
 
         return date_range

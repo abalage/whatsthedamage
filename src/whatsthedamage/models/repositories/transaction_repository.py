@@ -4,15 +4,16 @@ Provides data access for Transaction entities using SQLAlchemy ORM.
 Implements the repository pattern for transaction persistence and retrieval.
 """
 
-from datetime import datetime, UTC
-from typing import Any, Optional, cast
-from sqlalchemy import or_, func, extract
-from sqlalchemy.orm import Query, Session as SqlAlchemySession
+from datetime import datetime
+from typing import cast
 
-from whatsthedamage.utils.date_converter import DateConverter
+from sqlalchemy import Column, extract, func, or_
+from sqlalchemy.orm import Query
+from sqlalchemy.orm import Session as SqlAlchemySession
 
 from whatsthedamage.models.database.transaction import Transaction as TransactionDB
 from whatsthedamage.models.repositories.base_repository import SqlAlchemyBaseRepository
+from whatsthedamage.utils.date_converter import DateConverter
 
 
 class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
@@ -36,10 +37,14 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         """
         with self._write() as session:
             # Check if deduplication hash already exists for this user
-            existing = session.query(TransactionDB).filter(
-                TransactionDB.user_id == transaction.user_id,
-                TransactionDB.deduplication_hash == transaction.deduplication_hash
-            ).first()
+            existing = (
+                session.query(TransactionDB)
+                .filter(
+                    TransactionDB.user_id == transaction.user_id,
+                    TransactionDB.deduplication_hash == transaction.deduplication_hash,
+                )
+                .first()
+            )
             if existing:
                 raise ValueError(
                     f"Transaction with deduplication hash "
@@ -66,9 +71,7 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         session.add_all(transactions)
         return transactions
 
-    def find_existing_dedup_hashes(
-        self, user_id: int, dedup_hashes: list[str]
-    ) -> set[str]:
+    def find_existing_dedup_hashes(self, user_id: int, dedup_hashes: list[str]) -> set[str]:
         """Find which deduplication hashes already exist for a user.
 
         Replaces one lookup per transaction with a single batched query
@@ -91,15 +94,16 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         session = self._get_session()
         chunk_size = 500
         for start in range(0, len(unique_hashes), chunk_size):
-            chunk = unique_hashes[start:start + chunk_size]
-            rows = session.query(TransactionDB.deduplication_hash).filter(
-                TransactionDB.user_id == user_id,
-                TransactionDB.deduplication_hash.in_(chunk)
-            ).all()
+            chunk = unique_hashes[start : start + chunk_size]
+            rows = (
+                session.query(TransactionDB.deduplication_hash)
+                .filter(TransactionDB.user_id == user_id, TransactionDB.deduplication_hash.in_(chunk))
+                .all()
+            )
             existing.update(cast(str, row[0]) for row in rows)
         return existing
 
-    def find_by_id(self, transaction_id: int) -> Optional[TransactionDB]:
+    def find_by_id(self, transaction_id: int) -> TransactionDB | None:
         """Find transaction by ID.
 
         Args:
@@ -109,15 +113,15 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             Transaction entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(TransactionDB).filter(  # type: ignore[no-any-return]
-                TransactionDB.id == transaction_id
-            ).first()
+            return (
+                session.query(TransactionDB)
+                .filter(  # type: ignore[no-any-return]
+                    TransactionDB.id == transaction_id
+                )
+                .first()
+            )
 
-    def find_by_user_and_id(
-        self,
-        user_id: int,
-        transaction_id: int
-    ) -> Optional[TransactionDB]:
+    def find_by_user_and_id(self, user_id: int, transaction_id: int) -> TransactionDB | None:
         """Find a transaction by ID, scoped to the owning user.
 
         Args:
@@ -129,17 +133,15 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             None otherwise.
         """
         with self._read() as session:
-            return session.query(TransactionDB).filter(  # type: ignore[no-any-return]
-                TransactionDB.user_id == user_id,
-                TransactionDB.id == transaction_id
-            ).first()
+            return (
+                session.query(TransactionDB)
+                .filter(  # type: ignore[no-any-return]
+                    TransactionDB.user_id == user_id, TransactionDB.id == transaction_id
+                )
+                .first()
+            )
 
-
-    def find_by_user_and_dedup_hash(
-        self,
-        user_id: int,
-        dedup_hash: str
-    ) -> Optional[TransactionDB]:
+    def find_by_user_and_dedup_hash(self, user_id: int, dedup_hash: str) -> TransactionDB | None:
         """Find transaction by user ID and deduplication hash.
 
         Args:
@@ -150,17 +152,15 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             Transaction entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(TransactionDB).filter(  # type: ignore[no-any-return]
-                TransactionDB.user_id == user_id,
-                TransactionDB.deduplication_hash == dedup_hash
-            ).first()
+            return (
+                session.query(TransactionDB)
+                .filter(  # type: ignore[no-any-return]
+                    TransactionDB.user_id == user_id, TransactionDB.deduplication_hash == dedup_hash
+                )
+                .first()
+            )
 
-    def find_by_user_id(
-        self,
-        user_id: int,
-        limit: int = 100,
-        offset: int = 0
-    ) -> list[TransactionDB]:
+    def find_by_user_id(self, user_id: int, limit: int = 100, offset: int = 0) -> list[TransactionDB]:
         """Find transactions by user ID with pagination.
 
         Args:
@@ -172,17 +172,24 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             List of Transaction entities for the user.
         """
         with self._read() as session:
-            return session.query(TransactionDB).filter(  # type: ignore[no-any-return]
-                TransactionDB.user_id == user_id
-            ).order_by(TransactionDB.created_at.desc()).offset(offset).limit(limit).all()
+            return (
+                session.query(TransactionDB)
+                .filter(  # type: ignore[no-any-return]
+                    TransactionDB.user_id == user_id
+                )
+                .order_by(TransactionDB.created_at.desc())
+                .offset(offset)
+                .limit(limit)
+                .all()
+            )
 
     def find_by_user_and_date_range(
         self,
         user_id: int,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         limit: int = 100,
-        offset: int = 0
+        offset: int = 0,
     ) -> list[TransactionDB]:
         """Find transactions by user and date range.
 
@@ -197,9 +204,7 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             List of Transaction entities matching criteria.
         """
         with self._read() as session:
-            query = session.query(TransactionDB).filter(
-                TransactionDB.user_id == user_id
-            )
+            query = session.query(TransactionDB).filter(TransactionDB.user_id == user_id)
 
             if start_date:
                 try:
@@ -214,11 +219,16 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
                 except ValueError:
                     pass
 
-            return query.order_by(  # type: ignore[no-any-return]
-                TransactionDB.date.desc()
-            ).offset(offset).limit(limit).all()
+            return (
+                query.order_by(  # type: ignore[no-any-return]
+                    TransactionDB.date.desc()
+                )
+                .offset(offset)
+                .limit(limit)
+                .all()
+            )
 
-    def update(self, transaction_id: int, **kwargs: Any) -> bool:
+    def update(self, transaction_id: int, **kwargs: object) -> bool:
         """Update a transaction.
 
         Args:
@@ -229,9 +239,7 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             True if transaction was found and updated, False otherwise.
         """
         with self._write() as session:
-            transaction = session.query(TransactionDB).filter(
-                TransactionDB.id == transaction_id
-            ).first()
+            transaction = session.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
             if transaction:
                 for key, value in kwargs.items():
                     setattr(transaction, key, value)
@@ -248,9 +256,7 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             True if transaction was found and deleted, False otherwise.
         """
         with self._write() as session:
-            transaction = session.query(TransactionDB).filter(
-                TransactionDB.id == transaction_id
-            ).first()
+            transaction = session.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
             if transaction:
                 session.delete(transaction)
                 return True
@@ -266,14 +272,10 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             Number of transactions deleted.
         """
         with self._write() as session:
-            result = session.query(TransactionDB).filter(
-                TransactionDB.user_id == user_id
-            ).delete()
+            result = session.query(TransactionDB).filter(TransactionDB.user_id == user_id).delete()
             return result  # type: ignore[no-any-return]
 
-    def delete_by_user_id_in_session(
-        self, session: SqlAlchemySession, user_id: int
-    ) -> int:
+    def delete_by_user_id_in_session(self, session: SqlAlchemySession, user_id: int) -> int:
         """Delete a user's transactions inside an existing session.
 
         The caller owns the session and controls commit and rollback,
@@ -286,16 +288,11 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         Returns:
             Number of transactions deleted.
         """
-        result = session.query(TransactionDB).filter(
-            TransactionDB.user_id == user_id
-        ).delete()
+        result = session.query(TransactionDB).filter(TransactionDB.user_id == user_id).delete()
         return result  # type: ignore[no-any-return]
 
-
     def get_date_ranges_by_result_ids(
-        self,
-        user_id: int,
-        result_ids: list[str]
+        self, user_id: int, result_ids: list[str]
     ) -> dict[str, tuple[datetime, datetime]]:
         """Get the min and max transaction dates for each result ID.
 
@@ -311,27 +308,15 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             return {}
         with self._read() as session:
             rows = (
-                session.query(
-                    TransactionDB.result_id,
-                    func.min(TransactionDB.date),
-                    func.max(TransactionDB.date)
-                )
-                .filter(
-                    TransactionDB.user_id == user_id,
-                    TransactionDB.result_id.in_(result_ids)
-                )
+                session.query(TransactionDB.result_id, func.min(TransactionDB.date), func.max(TransactionDB.date))
+                .filter(TransactionDB.user_id == user_id, TransactionDB.result_id.in_(result_ids))
                 .group_by(TransactionDB.result_id)
                 .all()
             )
-            return {
-                cast(str, row[0]): (row[1], row[2]) for row in rows
-            }
+            return {cast(str, row[0]): (row[1], row[2]) for row in rows}
 
     def find_all_by_user(
-        self,
-        user_id: int,
-        result_id: Optional[str] = None,
-        account: Optional[str] = None
+        self, user_id: int, result_id: str | None = None, account: str | None = None
     ) -> list[TransactionDB]:
         """Find all transactions for a user without pagination.
 
@@ -346,20 +331,16 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
             List of Transaction entities.
         """
         with self._read() as session:
-            query = session.query(TransactionDB).filter(
-                TransactionDB.user_id == user_id
-            )
+            query = session.query(TransactionDB).filter(TransactionDB.user_id == user_id)
             if result_id:
                 query = query.filter(TransactionDB.result_id == result_id)
             if account:
                 query = query.filter(TransactionDB.account == account)
-            return query.all()  # type: ignore[no-any-return]
+            return query.all()
 
     def _apply_account_filter(
-        self,
-        query: 'Query[Any]',
-        account: Optional[str] = None
-    ) -> 'Query[Any]':
+        self, query: "Query[TransactionDB]", account: str | None = None
+    ) -> "Query[TransactionDB]":
         """Apply the account filter to a transaction query.
 
         The 'unknown' account also covers legacy rows persisted with an
@@ -374,29 +355,24 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         """
         if not account:
             return query
-        if account == 'unknown':
-            return query.filter(
-                or_(
-                    TransactionDB.account == 'unknown',
-                    TransactionDB.account == ''
-                )
-            )
+        if account == "unknown":
+            return query.filter(or_(TransactionDB.account == "unknown", TransactionDB.account == ""))
         return query.filter(TransactionDB.account == account)
 
     def _apply_result_filters(
         self,
-        query: 'Query[Any]',
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
-        category_id: Optional[str] = None,
-        account: Optional[str] = None,
-        partner: Optional[str] = None,
-        transaction_type: Optional[str] = None,
-        month: Optional[str] = None,
-        min_amount: Optional[float] = None,
-        max_amount: Optional[float] = None,
-        result_id: Optional[str] = None
-    ) -> 'Query[Any]':
+        query: "Query[TransactionDB]",
+        start_date: str | None = None,
+        end_date: str | None = None,
+        category_id: str | None = None,
+        account: str | None = None,
+        partner: str | None = None,
+        transaction_type: str | None = None,
+        month: str | None = None,
+        min_amount: float | None = None,
+        max_amount: float | None = None,
+        result_id: str | None = None,
+    ) -> "Query[TransactionDB]":
         """Apply the optional filters of find_by_user_with_filters to a query.
 
         Args:
@@ -447,18 +423,15 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         if month:
             # Filter by month (supports both YYYY-MM and YYYY.MM formats)
             # Normalize month format to YYYY-MM
-            normalized_month = month.replace('.', '-') if '.' in month else month
+            normalized_month = month.replace(".", "-") if "." in month else month
             query = query.filter(
-                extract('year', TransactionDB.date) == int(normalized_month[:4]),
-                extract('month', TransactionDB.date) == int(normalized_month[5:7])
+                extract("year", TransactionDB.date) == int(normalized_month[:4]),
+                extract("month", TransactionDB.date) == int(normalized_month[5:7]),
             )
         if partner:
             # Search in both original_partner and partner fields
             query = query.filter(
-                or_(
-                    TransactionDB.original_partner.ilike(f'%{partner}%'),
-                    TransactionDB.partner.ilike(f'%{partner}%')
-                )
+                or_(TransactionDB.original_partner.ilike(f"%{partner}%"), TransactionDB.partner.ilike(f"%{partner}%"))
             )
 
         return query
@@ -466,20 +439,20 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
     def find_by_user_with_filters(
         self,
         user_id: int,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
-        category_id: Optional[str] = None,
-        account: Optional[str] = None,
-        partner: Optional[str] = None,
-        transaction_type: Optional[str] = None,
-        month: Optional[str] = None,
-        min_amount: Optional[float] = None,
-        max_amount: Optional[float] = None,
-        result_id: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        category_id: str | None = None,
+        account: str | None = None,
+        partner: str | None = None,
+        transaction_type: str | None = None,
+        month: str | None = None,
+        min_amount: float | None = None,
+        max_amount: float | None = None,
+        result_id: str | None = None,
         limit: int = 100,
         offset: int = 0,
-        sort_by: str = 'date',
-        sort_order: str = 'desc'
+        sort_by: str = "date",
+        sort_order: str = "desc",
     ) -> tuple[list[TransactionDB], int]:
         """Find transactions with comprehensive filtering and pagination.
 
@@ -505,9 +478,7 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
         """
         with self._read() as session:
             # Build query with user filter
-            query: Query[Any] = session.query(TransactionDB).filter(
-                TransactionDB.user_id == user_id
-            )
+            query: Query[TransactionDB] = session.query(TransactionDB).filter(TransactionDB.user_id == user_id)
 
             # Apply filters
             query = self._apply_result_filters(
@@ -521,22 +492,22 @@ class SqlAlchemyTransactionRepository(SqlAlchemyBaseRepository[TransactionDB]):
                 month=month,
                 min_amount=min_amount,
                 max_amount=max_amount,
-                result_id=result_id
+                result_id=result_id,
             )
 
             # Get total count for pagination
             total_count = query.count()
 
             # Apply sorting
-            sort_field_map = {
-                'date': TransactionDB.date,
-                'amount': TransactionDB.amount,
-                'partner': TransactionDB.partner,
-                'account': TransactionDB.account,
-                'category': TransactionDB.category_id
+            sort_field_map: dict[str, Column[datetime] | Column[str] | Column[float]] = {
+                "date": TransactionDB.date,
+                "amount": TransactionDB.amount,
+                "partner": TransactionDB.partner,
+                "account": TransactionDB.account,
+                "category": TransactionDB.category_id,
             }
-            sort_field = cast(Any, sort_field_map.get(sort_by, TransactionDB.date))
-            if sort_order == 'asc':
+            sort_field = sort_field_map.get(sort_by, TransactionDB.date)
+            if sort_order == "asc":
                 query = query.order_by(sort_field.asc())
             else:
                 query = query.order_by(sort_field.desc())

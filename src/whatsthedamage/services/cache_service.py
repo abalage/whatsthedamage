@@ -3,8 +3,11 @@
 This service wraps Flask-Caching with SimpleCache backend for in-memory caching.
 Provides abstract protocol for cache implementations.
 """
-from typing import Any, Optional, Protocol, runtime_checkable
+
+from typing import Protocol, cast, runtime_checkable
+
 from flask_caching import Cache
+
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,19 +21,22 @@ class FlaskCacheAdapter:
     """
 
     def __init__(self, flask_cache: Cache):
+        """Initialize the adapter with a Flask-Caching instance."""
         self._flask_cache = flask_cache
 
-    def set(self, key: str, value: Any, timeout: int) -> None:
+    def set(self, key: str, value: object, timeout: int) -> None:
         """Store value in Flask cache."""
         self._flask_cache.set(key, value, timeout=timeout)
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> object | None:
         """Retrieve value from Flask cache."""
-        return self._flask_cache.get(key)
+        # Flask-Caching is untyped; the backend stores opaque values.
+        return cast("object | None", self._flask_cache.get(key))
 
     def delete(self, key: str) -> None:
         """Remove value from Flask cache."""
         self._flask_cache.delete(key)
+
 
 @runtime_checkable
 class CacheProtocol(Protocol):
@@ -40,12 +46,14 @@ class CacheProtocol(Protocol):
     without changing dependent code.
     """
 
-    def set(self, key: str, value: Any, timeout: int) -> None:
+    def set(self, key: str, value: object, timeout: int) -> None:
         """Store value in cache with timeout."""
         ...
-    def get(self, key: str) -> Optional[Any]:
+
+    def get(self, key: str) -> object | None:
         """Retrieve value from cache."""
         ...
+
     def delete(self, key: str) -> None:
         """Remove value from cache."""
         ...
@@ -67,12 +75,12 @@ class CacheService:
         self._cache = cache
         self._ttl = ttl
 
-    def set(self, key: str, value: Any, timeout: Optional[int] = None) -> None:
+    def set(self, key: str, value: object, timeout: int | None = None) -> None:
         """Cache the result."""
         actual_timeout = timeout if timeout is not None else self._ttl
         self._cache.set(key, value, timeout=actual_timeout)
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> object | None:
         """Retrieve cached result."""
         result = self._cache.get(key)
         if result is None:

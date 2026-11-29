@@ -6,7 +6,6 @@ password storage. Provides one-way hashing and verification operations.
 
 from argon2 import PasswordHasher, exceptions
 from argon2.low_level import Type
-from typing import Any, Optional, cast
 
 
 class PasswordService:
@@ -34,7 +33,7 @@ class PasswordService:
         parallelism: int = 4,
         hash_len: int = 32,
         salt_len: int = 16,
-        type: Type = Type.ID
+        type: Type = Type.ID,
     ):
         """Initialize PasswordService with Argon2id configuration.
 
@@ -52,7 +51,7 @@ class PasswordService:
             parallelism=parallelism,
             hash_len=hash_len,
             salt_len=salt_len,
-            type=type
+            type=type,
         )
 
     def hash_password(self, password: str) -> str:
@@ -122,7 +121,7 @@ class PasswordService:
             # Invalid hash format - needs rehash
             return True
 
-    def get_hash_info(self, hash: str) -> Optional[dict[str, Any]]:
+    def get_hash_info(self, hash: str) -> dict[str, object] | None:
         """Extract information from a stored hash.
 
         Args:
@@ -134,29 +133,29 @@ class PasswordService:
         """
         try:
             # Argon2 hash format: $argon2id$v=19$m=65536,t=3,p=4$...$...
-            parts = hash.split('$')
+            parts = hash.split("$")
             if len(parts) < 6:
                 return None
 
-            info: dict[str, Any] = {'type': parts[1]}
+            info: dict[str, object] = {"type": parts[1]}
 
             # Parse version
-            if '=' in parts[2]:
-                info['version'] = parts[2].split('=')[1]
+            if "=" in parts[2]:
+                info["version"] = parts[2].split("=")[1]
 
             # Parse parameters (m, t, p)
             params_part = parts[3]
-            param_pairs = params_part.split(',')
+            param_pairs = params_part.split(",")
             for pair in param_pairs:
-                if '=' in pair:
-                    key, value = pair.split('=')
-                    if key == 'm':
-                        info['memory_cost'] = int(value)
-                    elif key == 't':
-                        info['time_cost'] = int(value)
-                    elif key == 'p':
-                        info['parallelism'] = int(value)
+                if "=" in pair:
+                    key, value = pair.split("=")
+                    if key == "m":
+                        info["memory_cost"] = int(value)
+                    elif key == "t":
+                        info["time_cost"] = int(value)
+                    elif key == "p":
+                        info["parallelism"] = int(value)
 
             return info
-        except Exception:
+        except Exception:  # noqa: BLE001 - an unparseable hash yields no info
             return None

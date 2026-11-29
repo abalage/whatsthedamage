@@ -1,9 +1,13 @@
 """Tests for the ExclusionService."""
-import pytest
+
 import json
-import tempfile
 import os
+import tempfile
+
+import pytest
+
 from whatsthedamage.services.exclusion_service import ExclusionService
+
 
 def test_exclusion_service_initialization():
     """Test that ExclusionService initializes correctly."""
@@ -12,15 +16,12 @@ def test_exclusion_service_initialization():
     assert isinstance(service.default_exclusions, dict)
     assert isinstance(service.user_exclusions, dict)
 
+
 def test_exclusion_service_with_custom_path():
     """Test ExclusionService with custom configuration path."""
     # Create a temporary JSON file
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-        json.dump({
-            "default": ["Test1", "Test2"],
-            "iqr": ["Test1"],
-            "pareto": ["Test2"]
-        }, f)
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump({"default": ["Test1", "Test2"], "iqr": ["Test1"], "pareto": ["Test2"]}, f)
         temp_path = f.name
 
     try:
@@ -32,16 +33,13 @@ def test_exclusion_service_with_custom_path():
     finally:
         os.unlink(temp_path)
 
+
 def test_get_exclusions_no_algorithm():
     """Test getting all exclusions when no algorithm specified."""
     service = ExclusionService()
     # Create a temporary config
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-        json.dump({
-            "default": ["Category1", "Category2"],
-            "iqr": ["Category3"],
-            "pareto": ["Category4"]
-        }, f)
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump({"default": ["Category1", "Category2"], "iqr": ["Category3"], "pareto": ["Category4"]}, f)
         temp_path = f.name
 
     try:
@@ -54,14 +52,11 @@ def test_get_exclusions_no_algorithm():
     finally:
         os.unlink(temp_path)
 
+
 def test_get_exclusions_specific_algorithm():
     """Test getting exclusions for specific algorithm."""
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-        json.dump({
-            "default": ["Category1", "Category2"],
-            "iqr": ["Category3"],
-            "pareto": ["Category4"]
-        }, f)
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump({"default": ["Category1", "Category2"], "iqr": ["Category3"], "pareto": ["Category4"]}, f)
         temp_path = f.name
 
     try:
@@ -79,6 +74,7 @@ def test_get_exclusions_specific_algorithm():
     finally:
         os.unlink(temp_path)
 
+
 def test_set_user_exclusions():
     """Test setting user exclusions."""
     service = ExclusionService()
@@ -92,12 +88,14 @@ def test_set_user_exclusions():
     service.set_user_exclusions("iqr", ["UserIQR1"])
     assert "UserIQR1" in service.get_exclusions("iqr")
 
+
 def test_set_user_exclusions_invalid():
     """Test setting user exclusions with invalid input."""
     service = ExclusionService()
 
     with pytest.raises(ValueError):
         service.set_user_exclusions("default", "not a list")  # type: ignore
+
 
 def test_clear_user_exclusions():
     """Test clearing user exclusions."""
@@ -116,13 +114,11 @@ def test_clear_user_exclusions():
     service.clear_user_exclusions()
     assert "UserIQR1" not in service.get_exclusions("iqr")
 
+
 def test_is_excluded():
     """Test the is_excluded method."""
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-        json.dump({
-            "default": ["Deposit", "Transfer"],
-            "iqr": ["Bonus"]
-        }, f)
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump({"default": ["Deposit", "Transfer"], "iqr": ["Bonus"]}, f)
         temp_path = f.name
 
     try:
@@ -140,6 +136,7 @@ def test_is_excluded():
     finally:
         os.unlink(temp_path)
 
+
 def test_get_exclusion_config():
     """Test getting exclusion configuration for frontend."""
     service = ExclusionService()
@@ -154,9 +151,10 @@ def test_get_exclusion_config():
     assert "UserDefault" in config["user"]["default"]
     assert "UserIQR" in config["user"]["iqr"]
 
+
 def test_empty_config_file():
     """Test with empty configuration file."""
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
         json.dump({}, f)
         temp_path = f.name
 
@@ -168,9 +166,10 @@ def test_empty_config_file():
     finally:
         os.unlink(temp_path)
 
+
 def test_invalid_config_file():
     """Test with invalid configuration file."""
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
         f.write("invalid json content")
         temp_path = f.name
 
@@ -180,6 +179,7 @@ def test_invalid_config_file():
         assert service.get_exclusions() == []
     finally:
         os.unlink(temp_path)
+
 
 def test_nonexistent_config_file():
     """Test with non-existent configuration file."""

@@ -1,18 +1,19 @@
-from typing import Dict, List
-from whatsthedamage.models.domain.csv_row import CsvRow
-from whatsthedamage.models.domain.csv_file_handler import CsvFileHandler
-from whatsthedamage.models.domain.rows_processor import RowsProcessor
+"""CSV processor that reads, processes, and formats CSV transaction data."""
+
 from whatsthedamage.config.config import AppContext
 from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.csv_file_handler import CsvFileHandler
+from whatsthedamage.models.domain.csv_row import CsvRow
+from whatsthedamage.models.domain.rows_processor import RowsProcessor
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
 class CSVProcessor:
-    """
-    CSVProcessor encapsulates the processing of CSV files. It reads the CSV file,
-    processes the rows using RowsProcessor, and formats the data for output.
+    """CSVProcessor encapsulates the processing of CSV files.
+
+    It reads the CSV file, processes the rows using RowsProcessor, and formats the data for output.
 
     Attributes:
         config (AppConfig): The configuration object.
@@ -21,8 +22,7 @@ class CSVProcessor:
     """
 
     def __init__(self, context: AppContext) -> None:
-        """
-        Initializes the CSVProcessor with configuration and arguments.
+        """Initializes the CSVProcessor with configuration and arguments.
 
         Args:
             context (AppContext): The application context containing configuration, csv_config, and arguments.
@@ -30,11 +30,11 @@ class CSVProcessor:
         self.context = context
         self.args = context.args
         self.processor = RowsProcessor(self.context)
-        self._rows: List[CsvRow] = []  # Cache for rows to avoid re-reading
+        self._rows: list[CsvRow] = []  # Cache for rows to avoid re-reading
 
-    def process(self) -> Dict[str, Account]:
-        """
-        Processes the CSV file and returns the Account structure for frontend (API v2).
+    def process(self) -> dict[str, Account]:
+        """Processes the CSV file and returns the Account structure for frontend (API v2).
+
         Only used for ML categorization.
 
         Returns:
@@ -47,9 +47,8 @@ class CSVProcessor:
         logger.info(f"Completed CSV processing with {len(result)} account responses")
         return result
 
-    def _read_csv_file(self) -> List[CsvRow]:
-        """
-        Reads the CSV file and returns the rows.
+    def _read_csv_file(self) -> list[CsvRow]:
+        """Reads the CSV file and returns the rows.
 
         Returns:
             List[CsvRow]: The list of CsvRow objects.
@@ -60,7 +59,7 @@ class CSVProcessor:
                 str(self.args.filename),
                 str(self.context.csv_config.dialect),
                 str(self.context.csv_config.delimiter),
-                dict(self.context.csv_config.attribute_mapping)
+                dict(self.context.csv_config.attribute_mapping),
             )
             csv_reader.read()
             rows = csv_reader.get_rows()

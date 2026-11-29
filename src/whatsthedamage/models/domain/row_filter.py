@@ -1,16 +1,18 @@
-from whatsthedamage.utils.date_converter import DateConverter
-from whatsthedamage.models.domain.csv_row import CsvRow
-from whatsthedamage.models.common.display_fields import DateField
-from whatsthedamage.config.config import AppContext
-from typing import List, Dict, Tuple
+"""Filtering of transaction rows by date and account."""
 
 import datetime
 
+from whatsthedamage.config.config import AppContext
+from whatsthedamage.models.common.display_fields import DateField
+from whatsthedamage.models.domain.csv_row import CsvRow
+from whatsthedamage.utils.date_converter import DateConverter
+
 
 class RowFilter:
-    def __init__(self, rows: List[CsvRow], context: AppContext) -> None:
-        """
-        Initialize the RowFilter with a list of CsvRow objects and a date format.
+    """Filter transaction rows by date ranges, months, and accounts."""
+
+    def __init__(self, rows: list[CsvRow], context: AppContext) -> None:
+        """Initialize the RowFilter with a list of CsvRow objects and a date format.
 
         :param rows: List of CsvRow objects to filter.
         :param context: AppContext containing csv_config with date format.
@@ -20,8 +22,7 @@ class RowFilter:
 
     def _get_date_field_id(self, date_value: str) -> DateField:
         # FIXME remove added datetime dependency, rework 'display' string creation
-        """
-        Extract month ID from a date and create a DateField with proper timestamp.
+        """Extract month ID from a date and create a DateField with proper timestamp.
 
         Creates a DateField with:
         - display: Year and month name in English (e.g., '2023 January')
@@ -49,9 +50,8 @@ class RowFilter:
         self,
         start_date: float,
         end_date: float,
-    ) -> List[Tuple[DateField, List[CsvRow]]]:
-        """
-        Filter rows based on a date range for a specified attribute.
+    ) -> list[tuple[DateField, list[CsvRow]]]:
+        """Filter rows based on a date range for a specified attribute.
 
         :param start_date: The start date in epoch time.
         :param end_date: The end date in epoch time.
@@ -60,10 +60,7 @@ class RowFilter:
         """
         filtered_rows: list[CsvRow] = []
         for row in self._rows:
-            date_value: int = DateConverter.convert_to_epoch(
-                getattr(row, 'date'),
-                self._date_format
-            )
+            date_value: int = DateConverter.convert_to_epoch(row.date, self._date_format)
 
             if start_date <= date_value <= end_date:
                 filtered_rows.append(row)
@@ -76,10 +73,8 @@ class RowFilter:
 
         return [(range_field, filtered_rows)]
 
-
-    def filter_by_month(self) -> List[Tuple[DateField, List[CsvRow]]]:
-        """
-        Filter rows based on the month parsed from a specified attribute.
+    def filter_by_month(self) -> list[tuple[DateField, list[CsvRow]]]:
+        """Filter rows based on the month parsed from a specified attribute.
 
         Returns tuples of (DateField, List[CsvRow]) instead of Dict[str, List[CsvRow]].
         The DateField contains both display value and proper timestamp based on the
@@ -87,9 +82,9 @@ class RowFilter:
 
         :return: A tuple of (DateField, List[CsvRow]) tuples.
         """
-        months: Dict[int, Tuple[DateField, List[CsvRow]]] = {}
+        months: dict[int, tuple[DateField, list[CsvRow]]] = {}
         for row in self._rows:
-            date_value = getattr(row, 'date')
+            date_value = row.date
             date_field_id = self._get_date_field_id(date_value)
             # Use timestamp as canonical grouping key (keeps year information)
             month_key_timestamp = date_field_id.timestamp
@@ -100,18 +95,17 @@ class RowFilter:
         # Return list of (DateField, rows) tuples
         return list(months.values())
 
-    def filter_by_account(self) -> Dict[str, List[CsvRow]]:
-        """
-        Filter rows by account, grouping transactions by account ID.
+    def filter_by_account(self) -> dict[str, list[CsvRow]]:
+        """Filter rows by account, grouping transactions by account ID.
 
         Extracts the account attribute from each CsvRow and groups rows by account.
         Rows with missing or empty account values are grouped under "Unknown" key.
 
         :return: A dictionary mapping account ID to list of CsvRow objects.
         """
-        accounts: Dict[str, List[CsvRow]] = {}
+        accounts: dict[str, list[CsvRow]] = {}
         for row in self._rows:
-            account = getattr(row, 'account', '').strip()
+            account = getattr(row, "account", "").strip()
             # Use "Unknown" for missing or empty account
             account_key = account if account else "Unknown"
 

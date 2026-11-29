@@ -5,10 +5,17 @@ storage. Protects against credential stuffing and brute force attacks.
 """
 
 import time
-from datetime import datetime, timedelta
-from typing import Any, Optional, Tuple
 from collections import defaultdict
 from threading import Lock
+from typing import TypedDict
+
+
+class _RateLimitEntry(TypedDict):
+    """In-memory rate limit tracking entry."""
+
+    attempts: int
+    start_time: float
+    expires_at: float
 
 
 class RateLimitService:
@@ -34,7 +41,7 @@ class RateLimitService:
     def __init__(
         self,
         max_attempts: int = 5,
-        window_seconds: int = 900  # 15 minutes
+        window_seconds: int = 900,  # 15 minutes
     ):
         """Initialize RateLimitService.
 
@@ -44,7 +51,9 @@ class RateLimitService:
         """
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
-        self.storage: dict[str, dict[str, Any]] = defaultdict(lambda: {'attempts': 0, 'start_time': 0.0, 'expires_at': 0.0})
+        self.storage: defaultdict[str, _RateLimitEntry] = defaultdict(
+            lambda: {"attempts": 0, "start_time": 0.0, "expires_at": 0.0}
+        )
         self.lock = Lock()
 
     def _make_key(self, username: str, ip_address: str) -> str:
@@ -68,18 +77,13 @@ class RateLimitService:
         keys_to_remove = []
 
         for key, data in self.storage.items():
-            if data.get('expires_at', 0) < current_time:
+            if data.get("expires_at", 0) < current_time:
                 keys_to_remove.append(key)
 
         for key in keys_to_remove:
             del self.storage[key]
 
-    def _check_bucket(
-        self,
-        key: str,
-        max_attempts: int,
-        window_seconds: int
-    ) -> Tuple[bool, int]:
+    def _check_bucket(self, key: str, max_attempts: int, window_seconds: int) -> tuple[bool, int]:
         """Check and increment a named rate limit bucket.
 
         Records one attempt in the bucket identified by key and reports
@@ -106,39 +110,34 @@ class RateLimitService:
             entry = self.storage.get(key)
             if entry is None:
                 self.storage[key] = {
-                    'attempts': 1,
-                    'start_time': current_time,
-                    'expires_at': current_time + window_seconds
+                    "attempts": 1,
+                    "start_time": current_time,
+                    "expires_at": current_time + window_seconds,
                 }
                 return False, 0
 
             # Check if window has expired
-            if current_time > entry['expires_at']:
+            if current_time > entry["expires_at"]:
                 # Reset the window
                 self.storage[key] = {
-                    'attempts': 1,
-                    'start_time': current_time,
-                    'expires_at': current_time + window_seconds
+                    "attempts": 1,
+                    "start_time": current_time,
+                    "expires_at": current_time + window_seconds,
                 }
                 return False, 0
 
             # Check if limit exceeded
-            if entry['attempts'] >= max_attempts:
-                retry_after = int(entry['expires_at'] - current_time)
-                if retry_after < 0:
-                    retry_after = 0
+            if entry["attempts"] >= max_attempts:
+                retry_after = int(entry["expires_at"] - current_time)
+                retry_after = max(retry_after, 0)
                 return True, retry_after
 
             # Increment attempt count
-            entry['attempts'] += 1
+            entry["attempts"] += 1
             self.storage[key] = entry
             return False, 0
 
-    def check_login_rate_limit(
-        self,
-        username: str,
-        ip_address: str
-    ) -> Tuple[bool, int]:
+    def check_login_rate_limit(self, username: str, ip_address: str) -> tuple[bool, int]:
         """Check if rate limit is exceeded for login attempts.
 
         Tracks attempts per username+IP combination and returns whether
@@ -154,17 +153,9 @@ class RateLimitService:
             - retry_after_seconds: Seconds until the rate limit resets.
         """
         key = self._make_key(username, ip_address)
-        return self._check_bucket(
-            key, self.max_attempts, self.window_seconds
-        )
+        return self._check_bucket(key, self.max_attempts, self.window_seconds)
 
-
-
-
-    def check_recovery_rate_limit(
-        self,
-        ip_address: str
-    ) -> Tuple[bool, int]:
+    def check_recovery_rate_limit(self, ip_address: str) -> tuple[bool, int]:
         """Check if rate limit is exceeded for password recovery attempts.
 
         Tracks attempts per IP address (username may not be valid).
@@ -179,14 +170,9 @@ class RateLimitService:
             - retry_after_seconds: Seconds until the rate limit resets.
         """
         key = f"recovery:{ip_address}"
-        return self._check_bucket(
-            key, self.max_attempts, self.window_seconds
-        )
+        return self._check_bucket(key, self.max_attempts, self.window_seconds)
 
-    def check_register_rate_limit(
-        self,
-        ip_address: str
-    ) -> Tuple[bool, int]:
+    def check_register_rate_limit(self, ip_address: str) -> tuple[bool, int]:
         """Check if rate limit is exceeded for registration attempts.
 
         Tracks attempts per IP address to prevent bulk account
@@ -201,16 +187,9 @@ class RateLimitService:
             - retry_after_seconds: Seconds until the rate limit resets.
         """
         key = f"register:{ip_address}"
-        return self._check_bucket(
-            key, self.max_attempts, self.window_seconds
-        )
+        return self._check_bucket(key, self.max_attempts, self.window_seconds)
 
-    def check_api_rate_limit(
-        self,
-        identifier: str,
-        max_requests: int,
-        window_seconds: int
-    ) -> Tuple[bool, int]:
+    def check_api_rate_limit(self, identifier: str, max_requests: int, window_seconds: int) -> tuple[bool, int]:
         """Check if the general API rate limit is exceeded.
 
         Tracks requests per identifier (typically the client IP,
@@ -231,7 +210,6 @@ class RateLimitService:
         key = f"api:{identifier}"
         return self._check_bucket(key, max_requests, window_seconds)
 
-
     def reset_recovery_rate_limit(self, ip_address: str) -> None:
         """Reset the rate limit counter for password recovery attempts.
 
@@ -243,11 +221,7 @@ class RateLimitService:
             if key in self.storage:
                 del self.storage[key]
 
-    def check_recovery_regen_rate_limit(
-        self,
-        user_id: int,
-        ip_address: str
-    ) -> Tuple[bool, int]:
+    def check_recovery_regen_rate_limit(self, user_id: int, ip_address: str) -> tuple[bool, int]:
         """Check if rate limit is exceeded for recovery code regeneration.
 
         Tracks attempts per user+IP combination to prevent brute-forcing
@@ -262,13 +236,9 @@ class RateLimitService:
             Tuple of (is_rate_limited, retry_after_seconds).
         """
         key = f"recovery-regen:{user_id}:{ip_address}"
-        return self._check_bucket(
-            key, self.max_attempts, self.window_seconds
-        )
+        return self._check_bucket(key, self.max_attempts, self.window_seconds)
 
-    def reset_recovery_regen_rate_limit(
-        self, user_id: int, ip_address: str
-    ) -> None:
+    def reset_recovery_regen_rate_limit(self, user_id: int, ip_address: str) -> None:
         """Reset the rate limit counter for recovery code regeneration.
 
         Args:
@@ -279,4 +249,3 @@ class RateLimitService:
         with self.lock:
             if key in self.storage:
                 del self.storage[key]
-

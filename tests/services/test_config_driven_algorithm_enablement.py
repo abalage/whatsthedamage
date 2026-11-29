@@ -1,10 +1,17 @@
 """Tests for config-driven algorithm enablement functionality."""
 
+import tempfile
+
 import pytest
 import yaml
-import tempfile
-from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService, IQROutlierDetection, ParetoAnalysis
+
 from whatsthedamage.services.configuration_service import ConfigurationService
+from whatsthedamage.services.statistical_analysis_service import (
+    IQROutlierDetection,
+    ParetoAnalysis,
+    StatisticalAnalysisService,
+)
+
 
 class TestConfigDrivenAlgorithmEnablement:
     """Tests for config-driven algorithm enablement."""
@@ -22,22 +29,16 @@ class TestConfigDrivenAlgorithmEnablement:
                 "dialect": "excel",
                 "delimiter": ",",
                 "date_attribute_format": "%Y-%m-%d",
-                "attribute_mapping": {
-                    "date": "date",
-                    "amount": "amount"
-                }
+                "attribute_mapping": {"date": "date", "amount": "amount"},
             },
-            "enricher_pattern_sets": {
-                "type": {},
-                "partner": {}
-            },
+            "enricher_pattern_sets": {"type": {}, "partner": {}},
             "enabled_statistical_algorithms": ["iqr", "pareto"],
-            "cache_ttl": 600
+            "cache_ttl": 600,
         }
 
     def test_config_loading_with_algorithms_enabled(self, config_service, sample_config_data):
         """Test loading config with algorithms enabled."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(sample_config_data, config_file)
             config_file_path = config_file.name
 
@@ -51,12 +52,13 @@ class TestConfigDrivenAlgorithmEnablement:
 
             # Verify algorithm configuration
             config = result.config
-            assert hasattr(config, 'enabled_statistical_algorithms')
+            assert hasattr(config, "enabled_statistical_algorithms")
             assert config.enabled_statistical_algorithms == ["iqr", "pareto"]
 
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_config_loading_with_partial_algorithms(self, config_service, sample_config_data):
@@ -64,7 +66,7 @@ class TestConfigDrivenAlgorithmEnablement:
         # Modify to enable only IQR
         sample_config_data["enabled_statistical_algorithms"] = ["iqr"]
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(sample_config_data, config_file)
             config_file_path = config_file.name
 
@@ -83,6 +85,7 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_config_loading_with_empty_algorithms(self, config_service, sample_config_data):
@@ -90,7 +93,7 @@ class TestConfigDrivenAlgorithmEnablement:
         # Modify to have empty algorithm list
         sample_config_data["enabled_statistical_algorithms"] = []
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(sample_config_data, config_file)
             config_file_path = config_file.name
 
@@ -109,6 +112,7 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_config_loading_with_missing_algorithms_key(self, config_service, sample_config_data):
@@ -117,7 +121,7 @@ class TestConfigDrivenAlgorithmEnablement:
         if "enabled_statistical_algorithms" in sample_config_data:
             del sample_config_data["enabled_statistical_algorithms"]
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(sample_config_data, config_file)
             config_file_path = config_file.name
 
@@ -136,19 +140,25 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_statistical_service_integration_with_config(self, config_service):
         """Test StatisticalAnalysisService integration with config-driven enablement."""
         # Create config with specific algorithms
         config_data = {
-            "csv": {"dialect": "excel", "delimiter": ",", "date_attribute_format": "%Y-%m-%d", "attribute_mapping": {}},
+            "csv": {
+                "dialect": "excel",
+                "delimiter": ",",
+                "date_attribute_format": "%Y-%m-%d",
+                "attribute_mapping": {},
+            },
             "enricher_pattern_sets": {"type": {}, "partner": {}},
             "enabled_statistical_algorithms": ["iqr"],  # Only IQR enabled
-            "cache_ttl": 600
+            "cache_ttl": 600,
         }
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(config_data, config_file)
             config_file_path = config_file.name
 
@@ -172,19 +182,25 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_statistical_service_with_all_algorithms_disabled(self, config_service):
         """Test StatisticalAnalysisService with all algorithms disabled."""
         # Create config with empty algorithm list
         config_data = {
-            "csv": {"dialect": "excel", "delimiter": ",", "date_attribute_format": "%Y-%m-%d", "attribute_mapping": {}},
+            "csv": {
+                "dialect": "excel",
+                "delimiter": ",",
+                "date_attribute_format": "%Y-%m-%d",
+                "attribute_mapping": {},
+            },
             "enricher_pattern_sets": {"type": {}, "partner": {}},
             "enabled_statistical_algorithms": [],  # No algorithms enabled
-            "cache_ttl": 600
+            "cache_ttl": 600,
         }
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(config_data, config_file)
             config_file_path = config_file.name
 
@@ -202,19 +218,25 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_config_validation_with_invalid_algorithm_names(self, config_service):
         """Test config loading with invalid algorithm names."""
         # Create config with invalid algorithm names
         config_data = {
-            "csv": {"dialect": "excel", "delimiter": ",", "date_attribute_format": "%Y-%m-%d", "attribute_mapping": {}},
+            "csv": {
+                "dialect": "excel",
+                "delimiter": ",",
+                "date_attribute_format": "%Y-%m-%d",
+                "attribute_mapping": {},
+            },
             "enricher_pattern_sets": {"type": {}, "partner": {}},
             "enabled_statistical_algorithms": ["iqr", "invalid_algo", "pareto"],  # Contains invalid
-            "cache_ttl": 600
+            "cache_ttl": 600,
         }
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(config_data, config_file)
             config_file_path = config_file.name
 
@@ -245,6 +267,7 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
 
     def test_default_config_algorithms(self, config_service):
@@ -253,7 +276,7 @@ class TestConfigDrivenAlgorithmEnablement:
         config = config_service.get_default_config()
 
         # Verify default algorithm configuration
-        assert hasattr(config, 'enabled_statistical_algorithms')
+        assert hasattr(config, "enabled_statistical_algorithms")
         assert config.enabled_statistical_algorithms == ["iqr", "pareto"]
 
         # Test service with default config
@@ -272,20 +295,17 @@ class TestConfigDrivenAlgorithmEnablement:
                 "dialect": "excel",
                 "delimiter": ",",
                 "date_attribute_format": "%Y-%m-%d",
-                "attribute_mapping": {
-                    "date": "transaction_date",
-                    "amount": "transaction_amount"
-                }
+                "attribute_mapping": {"date": "transaction_date", "amount": "transaction_amount"},
             },
             "enricher_pattern_sets": {
                 "type": {"food": ["grocery", "restaurant"]},
-                "partner": {"grocery": ["WALMART", "TESCO"]}
+                "partner": {"grocery": ["WALMART", "TESCO"]},
             },
             "enabled_statistical_algorithms": ["pareto"],  # Only pareto
-            "cache_ttl": 300
+            "cache_ttl": 300,
         }
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as config_file:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as config_file:
             yaml.dump(config_data, config_file)
             config_file_path = config_file.name
 
@@ -305,7 +325,9 @@ class TestConfigDrivenAlgorithmEnablement:
         finally:
             # Clean up temp file
             import os
+
             os.unlink(config_file_path)
+
 
 class TestAlgorithmEnablementEdgeCases:
     """Tests for edge cases in algorithm enablement."""
@@ -348,9 +370,18 @@ class TestAlgorithmEnablementEdgeCases:
         """Test algorithm classes can be used directly for flat data analysis."""
         # Test IQR algorithm directly
         iqr_algo = IQROutlierDetection()
-        data = {"outlier": 1000.0, "normal1": 10.0, "normal2": 20.0, "normal3": 30.0,
-                "normal4": 40.0, "normal5": 50.0, "normal6": 60.0, "normal7": 70.0,
-                "normal8": 80.0, "normal9": 90.0}
+        data = {
+            "outlier": 1000.0,
+            "normal1": 10.0,
+            "normal2": 20.0,
+            "normal3": 30.0,
+            "normal4": 40.0,
+            "normal5": 50.0,
+            "normal6": 60.0,
+            "normal7": 70.0,
+            "normal8": 80.0,
+            "normal9": 90.0,
+        }
         result = iqr_algo.analyze(data)
         assert "outlier" in result
         assert result["outlier"] == "outlier"

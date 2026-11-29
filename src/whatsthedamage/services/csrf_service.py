@@ -5,10 +5,8 @@ generating unique tokens per session and validating them on state-changing
 requests.
 """
 
-import secrets
 import hashlib
-from datetime import datetime, timedelta
-from typing import Optional, Tuple
+import secrets
 
 
 class CsrfService:
@@ -50,9 +48,9 @@ class CsrfService:
         Returns:
             Hexadecimal SHA-256 hash of the token.
         """
-        return hashlib.sha256(token.encode('utf-8')).hexdigest()
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
-    def generate_token_and_hash(self) -> Tuple[str, str]:
+    def generate_token_and_hash(self) -> tuple[str, str]:
         """Generate a CSRF token and its hash in one operation.
 
         Returns:
@@ -77,5 +75,5 @@ class CsrfService:
         try:
             computed_hash = self.hash_token(token)
             return secrets.compare_digest(computed_hash, stored_hash)
-        except Exception:
+        except Exception:  # noqa: BLE001 - any failure means the token is invalid
             return False

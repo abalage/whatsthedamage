@@ -1,21 +1,19 @@
 """Tests for helper methods extracted from StatisticalAnalysisService."""
 
-import pytest
-from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
-
-from whatsthedamage.services.statistical_analysis_service import AnalysisDirection
-from whatsthedamage.models.domain.statistical_algorithms import (
-    IQROutlierDetection,
-    ParetoAnalysis
-)
-from whatsthedamage.models.domain.dt_models import AggregatedRow, DisplayRawField, DateField
-from whatsthedamage.models.domain.account import Account
 import uuid
+
+import pytest
+
+from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.dt_models import AggregatedRow, DateField, DisplayRawField
+from whatsthedamage.models.domain.statistical_algorithms import IQROutlierDetection, ParetoAnalysis
+from whatsthedamage.services.statistical_analysis_service import AnalysisDirection, StatisticalAnalysisService
+
 
 @pytest.fixture
 def sample_dt_response():
     """Create a sample Account for testing helper methods."""
-    row_id_grocery="f178193c-faef-4d1e-86a5-61347d30a0d7"
+    row_id_grocery = "f178193c-faef-4d1e-86a5-61347d30a0d7"
     regular_rows = [
         AggregatedRow(
             row_id=row_id_grocery,
@@ -23,7 +21,7 @@ def sample_dt_response():
             total=DisplayRawField(display="100.00", raw=100.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=False
+            is_calculated=False,
         ),
         AggregatedRow(
             row_id=str(uuid.uuid4()),
@@ -31,7 +29,7 @@ def sample_dt_response():
             total=DisplayRawField(display="500.00", raw=500.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=False
+            is_calculated=False,
         ),
         AggregatedRow(
             row_id=str(uuid.uuid4()),
@@ -39,8 +37,8 @@ def sample_dt_response():
             total=DisplayRawField(display="200.00", raw=200.0),
             date=DateField(display="February 2023", timestamp=1677657600),
             details=[],
-            is_calculated=False
-        )
+            is_calculated=False,
+        ),
     ]
 
     calculated_rows = [
@@ -50,7 +48,7 @@ def sample_dt_response():
             total=DisplayRawField(display="600.00", raw=600.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=True
+            is_calculated=True,
         ),
         AggregatedRow(
             row_id=str(uuid.uuid4()),
@@ -58,22 +56,19 @@ def sample_dt_response():
             total=DisplayRawField(display="800.00", raw=800.0),
             date=DateField(display="Total", timestamp=0),
             details=[],
-            is_calculated=True
-        )
+            is_calculated=True,
+        ),
     ]
 
     all_rows = regular_rows + calculated_rows
 
-    return Account(
-        data=all_rows,
-        id="12345678",
-        currency="EUR"
-    )
+    return Account(data=all_rows, id="12345678", currency="EUR")
+
 
 @pytest.fixture
 def dt_response_with_outliers():
     """Create a Account with data that will produce outliers."""
-    row_id_outlier="f178193c-faef-4d1e-86a5-61347d30a0d7"
+    row_id_outlier = "f178193c-faef-4d1e-86a5-61347d30a0d7"
     regular_rows = [
         AggregatedRow(
             row_id=row_id_outlier,
@@ -81,7 +76,7 @@ def dt_response_with_outliers():
             total=DisplayRawField(display="-100.00", raw=-100.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=False
+            is_calculated=False,
         ),
         AggregatedRow(
             row_id=str(uuid.uuid4()),
@@ -89,7 +84,7 @@ def dt_response_with_outliers():
             total=DisplayRawField(display="-200.00", raw=-200.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=False
+            is_calculated=False,
         ),
         AggregatedRow(
             row_id=str(uuid.uuid4()),
@@ -97,8 +92,8 @@ def dt_response_with_outliers():
             total=DisplayRawField(display="-100000.00", raw=-100000.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=False
-        )
+            is_calculated=False,
+        ),
     ]
 
     calculated_rows = [
@@ -108,17 +103,14 @@ def dt_response_with_outliers():
             total=DisplayRawField(display="-300.00", raw=-300.0),
             date=DateField(display="January 2023", timestamp=1672531200),
             details=[],
-            is_calculated=True
+            is_calculated=True,
         )
     ]
 
     all_rows = regular_rows + calculated_rows
 
-    return Account(
-        data=all_rows,
-        id="12345678",
-        currency="EUR"
-    )
+    return Account(data=all_rows, id="12345678", currency="EUR")
+
 
 class TestHelperMethods:
     """Tests for extracted helper methods."""
@@ -191,11 +183,11 @@ class TestHelperMethods:
                     "home_maintenance": 1000.0,
                     "entertainment_and_leisure": 100.0,
                     "utility": 200.0,
-                    "transportation": 150.0
+                    "transportation": 150.0,
                 }
             },
             currency="USD",
-            account_id="test"
+            account_id="test",
         )
 
         # Test that both COLUMNS and ROWS directions work
@@ -209,10 +201,7 @@ class TestHelperMethods:
     def test_build_highlight_columns_direction(self):
         """Test _build_highlight for COLUMNS direction."""
         service = StatisticalAnalysisService()
-        highlight = service._build_highlight(
-            "f178193c-faef-4d1e-86a5-61347d30a0d7",
-            "outlier"
-        )
+        highlight = service._build_highlight("f178193c-faef-4d1e-86a5-61347d30a0d7", "outlier")
 
         assert highlight.row_id == "f178193c-faef-4d1e-86a5-61347d30a0d7"
         assert highlight.highlight_types == ["outlier"]
@@ -220,10 +209,7 @@ class TestHelperMethods:
     def test_build_highlight_rows_direction(self):
         """Test _build_highlight for ROWS direction."""
         service = StatisticalAnalysisService()
-        highlight = service._build_highlight(
-            "f178193c-faef-4d1e-86a5-61347d30a0d7",
-            "pareto"
-        )
+        highlight = service._build_highlight("f178193c-faef-4d1e-86a5-61347d30a0d7", "pareto")
 
         assert highlight.row_id == "f178193c-faef-4d1e-86a5-61347d30a0d7"
         assert highlight.highlight_types == ["pareto"]
@@ -243,10 +229,7 @@ class TestHelperMethods:
 
         # Call the method
         highlights = service._create_highlight_for_algorithm(
-            algo,
-            AnalysisDirection.COLUMNS,
-            transformed_data,
-            dt_response_with_outliers
+            algo, AnalysisDirection.COLUMNS, transformed_data, dt_response_with_outliers
         )
 
         # Should find highlights for outliers
@@ -266,15 +249,12 @@ class TestHelperMethods:
             ("grocery", {"January 2023": 100.0}),
             ("home_maintenance", {"January 2023": 500.0}),
             ("utility", {"February 2023": 200.0}),
-            ("balance", {"January 2023": 600.0})
+            ("balance", {"January 2023": 600.0}),
         ]
 
         # Call the method
         highlights = service._create_highlight_for_algorithm(
-            algo,
-            AnalysisDirection.ROWS,
-            transformed_data,
-            sample_dt_response
+            algo, AnalysisDirection.ROWS, transformed_data, sample_dt_response
         )
 
         # Should find highlights for pareto items
@@ -298,10 +278,7 @@ class TestHelperMethods:
 
         # Call the method
         highlights = service._create_highlight_for_algorithm(
-            algo,
-            AnalysisDirection.COLUMNS,
-            transformed_data,
-            sample_dt_response
+            algo, AnalysisDirection.COLUMNS, transformed_data, sample_dt_response
         )
 
         # Should return empty list
@@ -313,17 +290,11 @@ class TestHelperMethods:
         algo = IQROutlierDetection()
 
         # Create transformed data with non-existent months/categories
-        transformed_data = [
-            ("March 2023", {"Unknown": 1000.0}),
-            ("April 2023", {"Another": 2000.0})
-        ]
+        transformed_data = [("March 2023", {"Unknown": 1000.0}), ("April 2023", {"Another": 2000.0})]
 
         # Call the method
         highlights = service._create_highlight_for_algorithm(
-            algo,
-            AnalysisDirection.COLUMNS,
-            transformed_data,
-            sample_dt_response
+            algo, AnalysisDirection.COLUMNS, transformed_data, sample_dt_response
         )
 
         # Should return empty list since no rows match

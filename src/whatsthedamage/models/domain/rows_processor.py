@@ -1,11 +1,14 @@
-from typing import Optional, Dict, List, Union, Tuple, TYPE_CHECKING
+"""Processing pipeline that enriches, filters, and groups transaction rows."""
+
+from typing import TYPE_CHECKING
+
 from whatsthedamage.config.config import AppContext, EnricherPatternSets
 from whatsthedamage.models.common.display_fields import DateField
 from whatsthedamage.models.domain.csv_row import CsvRow
+from whatsthedamage.models.domain.dt_response_builder import AccountResponseBuilder
 from whatsthedamage.models.domain.row_enrichment import RowEnrichment
 from whatsthedamage.models.domain.row_enrichment_ml import RowEnrichmentML
 from whatsthedamage.models.domain.row_filter import RowFilter
-from whatsthedamage.models.domain.dt_response_builder import AccountResponseBuilder
 from whatsthedamage.utils.date_converter import DateConverter
 from whatsthedamage.utils.logging import get_logger
 
@@ -20,9 +23,10 @@ RowsProcessor processes rows of CSV data. It filters, enriches, categorizes, and
 
 
 class RowsProcessor:
+    """Process transaction rows: enrich, filter, and group them."""
+
     def __init__(self, context: AppContext) -> None:
-        """
-        Initializes the RowsProcessor with the application context.
+        """Initializes the RowsProcessor with the application context.
 
         Args:
             context (AppContext): The application context containing configuration, csv_config, and arguments.
@@ -30,38 +34,32 @@ class RowsProcessor:
         self.context = context
         self._date_attribute_format: str = context.csv_config.date_attribute_format
         self._cfg_pattern_sets: EnricherPatternSets = context.config.enricher_pattern_sets
-        self._start_date: Optional[str] = context.args.start_date
+        self._start_date: str | None = context.args.start_date
         self._start_date_epoch: float = 0
-        self._end_date: Optional[str] = context.args.end_date
+        self._end_date: str | None = context.args.end_date
         self._end_date_epoch: float = 0
         self._verbose: bool = context.args.verbose
-        self._category_id: str = context.args.category_id  # This is the attribute name to categorize by (e.g., 'category_id', 'type')
-        self._filter: Optional[str] = context.args.filter  # This is now a category_id filter
+        self._category_id: str = (
+            context.args.category_id
+        )  # This is the attribute name to categorize by (e.g., 'category_id', 'type')
+        self._filter: str | None = context.args.filter  # This is now a category_id filter
         self._training_data: bool = context.args.training_data
         self._ml: bool = context.args.ml
         # Lazy import to avoid circular dependency
         from whatsthedamage.services.text_correction_service import TextCorrectionService
+
         self._text_correction_service = TextCorrectionService(context.config.text_cleaning)
 
         # Convert start and end dates to epoch if provided
         if self._start_date:
-            formatted_start_date = DateConverter.convert_date_format(
-                self._start_date, self._date_attribute_format
-            )
-            self._start_date_epoch = DateConverter.convert_to_epoch(
-                formatted_start_date, self._date_attribute_format
-            )
+            formatted_start_date = DateConverter.convert_date_format(self._start_date, self._date_attribute_format)
+            self._start_date_epoch = DateConverter.convert_to_epoch(formatted_start_date, self._date_attribute_format)
         if self._end_date:
-            formatted_end_date = DateConverter.convert_date_format(
-                self._end_date, self._date_attribute_format
-            )
-            self._end_date_epoch = DateConverter.convert_to_epoch(
-                formatted_end_date, self._date_attribute_format
-            )
+            formatted_end_date = DateConverter.convert_date_format(self._end_date, self._date_attribute_format)
+            self._end_date_epoch = DateConverter.convert_to_epoch(formatted_end_date, self._date_attribute_format)
 
-    def _clean_rows(self, rows: List[CsvRow]) -> List[CsvRow]:
-        """
-        Clean text fields in rows before processing.
+    def _clean_rows(self, rows: list[CsvRow]) -> list[CsvRow]:
+        """Clean text fields in rows before processing.
 
         Args:
             rows (List[CsvRow]): List of CsvRow objects to clean.
@@ -76,9 +74,8 @@ class RowsProcessor:
         logger.info(f"Cleaned {len(rows)} rows successfully")
         return rows
 
-    def process_rows(self, rows: List[CsvRow]) -> Dict[str, "Account"]:
-        """
-        Processes a list of CsvRow objects and returns per-account Account structures.
+    def process_rows(self, rows: list[CsvRow]) -> dict[str, "Account"]:
+        """Processes a list of CsvRow objects and returns per-account Account structures.
 
         Groups rows by account first, then processes each account independently.
         Each account gets its own Balance and Total Spendings calculations.
@@ -93,6 +90,7 @@ class RowsProcessor:
         """
         # Local import to avoid circular dependency
         from whatsthedamage.view.row_printer import print_categorized_rows, print_training_data
+
         logger.info(f"Starting processing of {len(rows)} rows")
         # Apply text cleaning
         rows = self._clean_rows(rows)
@@ -101,7 +99,7 @@ class RowsProcessor:
         row_filter = RowFilter(rows, self.context)
         rows_by_account = row_filter.filter_by_account()
 
-        responses_by_account: Dict[str, "Account"] = {}
+        responses_by_account: dict[str, Account] = {}
 
         # Process each account independently
         for account_id, account_rows in rows_by_account.items():
@@ -110,16 +108,14 @@ class RowsProcessor:
 
             # Initialize the builder with all necessary fields
             # Format account ID by adding dashes every 8 digits
-            formatted_account_id = '-'.join(
-                account_id[i:i+8] for i in range(0, len(account_id), 8)
-            )
+            formatted_account_id = "-".join(account_id[i : i + 8] for i in range(0, len(account_id), 8))
 
             builder = AccountResponseBuilder(
                 date_format=self._date_attribute_format,
                 id=account_id,
                 name="",  # Will be empty for now, can be set later
                 formatted_id=formatted_account_id,
-                currency=next((row.currency for row in account_rows if row.currency), "") if account_rows else ""
+                currency=next((row.currency for row in account_rows if row.currency), "") if account_rows else "",
             )
 
             # Process each month/date range for this account
@@ -131,7 +127,7 @@ class RowsProcessor:
                 # Calculate category totals inline
                 category_totals = {}
                 for category_id, category_rows in categorized_rows.items():
-                    total = sum(float(getattr(row, 'amount', 0)) for row in category_rows)
+                    total = sum(float(getattr(row, "amount", 0)) for row in category_rows)
                     category_totals[category_id] = total
 
                 # Add each category to the builder with DateField
@@ -140,7 +136,7 @@ class RowsProcessor:
                         category_id=category_id,
                         rows=category_rows,
                         total_amount=category_totals[category_id],
-                        date_field=month_field
+                        date_field=month_field,
                     )
 
             # Build and store the final response for this account
@@ -156,10 +152,8 @@ class RowsProcessor:
         logger.info(f"Completed processing {len(responses_by_account)} accounts")
         return responses_by_account
 
-
-    def _filter_rows(self, rows: List[CsvRow]) -> List[Tuple[DateField, List[CsvRow]]]:
-        """
-        Filters rows by date or month.
+    def _filter_rows(self, rows: list[CsvRow]) -> list[tuple[DateField, list[CsvRow]]]:
+        """Filters rows by date or month.
 
         Returns DateField objects with proper timestamps instead of string keys.
         For date ranges, creates a DateField with the start date.
@@ -176,9 +170,8 @@ class RowsProcessor:
             return row_filter.filter_by_date(self._start_date_epoch, self._end_date_epoch)
         return list(row_filter.filter_by_month())
 
-    def _enrich_and_categorize_rows(self, rows: List[CsvRow]) -> Dict[str, List[CsvRow]]:
-        """
-        Enriches and categorizes rows by the specified attribute.
+    def _enrich_and_categorize_rows(self, rows: list[CsvRow]) -> dict[str, list[CsvRow]]:
+        """Enriches and categorizes rows by the specified attribute.
 
         Args:
             rows (List[CsvRow]): List of CsvRow objects to be enriched and categorized.
@@ -191,16 +184,16 @@ class RowsProcessor:
         """
         if not self._category_id:
             raise ValueError("Category attribute is not set")
-        enricher: Union[RowEnrichmentML, RowEnrichment]
+        enricher: RowEnrichmentML | RowEnrichment
         if self._ml:
             enricher = RowEnrichmentML(rows, self.context.config.ml_config.ml_confidence_threshold)
         else:
             enricher = RowEnrichment(rows, self._cfg_pattern_sets)
         return enricher.categorize_by_attribute(self._category_id)
 
-    def _apply_filter(self, rows_dict: Dict[str, List[CsvRow]]) -> Dict[str, List[CsvRow]]:
-        """
-        Applies the filter to the categorized rows.
+    def _apply_filter(self, rows_dict: dict[str, list[CsvRow]]) -> dict[str, list[CsvRow]]:
+        """Applies the filter to the categorized rows.
+
         The filter is a category_id that we want to include exclusively.
 
         Args:

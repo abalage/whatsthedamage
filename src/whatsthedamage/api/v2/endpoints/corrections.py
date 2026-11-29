@@ -3,26 +3,24 @@
 Merchant-rule correction CRUD scoped to the authenticated user.
 """
 
-from typing import Any, Optional, cast
+from typing import cast
 
 from flask import Blueprint, Response, jsonify, request
 
 from whatsthedamage.api.auth_decorators import require_authentication, require_csrf
 from whatsthedamage.api.helpers import (
-    handle_error,
     _get_correction_repository,
     _get_correction_service,
+    handle_error,
 )
 from whatsthedamage.models.api.responses import CorrectionApi
-from whatsthedamage.models.database.correction import (
-    Correction as CorrectionDB
-)
+from whatsthedamage.models.database.correction import Correction as CorrectionDB
 from whatsthedamage.models.database.user import User as UserDB
 
-corrections_bp = Blueprint('api_v2_corrections', __name__)
+corrections_bp = Blueprint("api_v2_corrections", __name__)
 
 
-def _correction_to_dict(c: CorrectionDB) -> dict[str, Any]:
+def _correction_to_dict(c: CorrectionDB) -> dict[str, object]:
     """Serialize a Correction entity for JSON responses.
 
     Args:
@@ -31,10 +29,10 @@ def _correction_to_dict(c: CorrectionDB) -> dict[str, Any]:
     Returns:
         Dictionary with the correction's data.
     """
-    return CorrectionApi.model_validate(c).model_dump(mode='json')
+    return CorrectionApi.model_validate(c).model_dump(mode="json")
 
 
-@corrections_bp.route('/corrections', methods=['GET'])
+@corrections_bp.route("/corrections", methods=["GET"])
 @require_authentication
 def list_corrections() -> tuple[Response, int]:
     """GET /api/v2/corrections - List all corrections for authenticated user.
@@ -58,9 +56,9 @@ def list_corrections() -> tuple[Response, int]:
 
     try:
         # Parse query parameters
-        limit = int(request.args.get('limit', 100))
-        offset = int(request.args.get('offset', 0))
-        original_partner = request.args.get('original_partner')
+        limit = int(request.args.get("limit", 100))
+        offset = int(request.args.get("offset", 0))
+        original_partner = request.args.get("original_partner")
 
         correction_repo = _get_correction_repository()
 
@@ -68,7 +66,8 @@ def list_corrections() -> tuple[Response, int]:
         if original_partner:
             # Filter by original partner
             correction = correction_repo.find_by_user_and_original_partner(
-                cast(int, user.id), original_partner  # type: ignore[arg-type]
+                cast(int, user.id),
+                original_partner,  # type: ignore[arg-type]
             )
             corrections = [correction] if correction else []
             total_count = len(corrections)
@@ -80,24 +79,22 @@ def list_corrections() -> tuple[Response, int]:
             total_count = len(corrections)
 
         # Apply pagination
-        corrections = corrections[offset:offset + limit]
+        corrections = corrections[offset : offset + limit]
 
         response_data = {
-            'corrections': [
-                _correction_to_dict(c) for c in corrections
-            ],
-            'total_count': total_count,
-            'limit': limit,
-            'offset': offset
+            "corrections": [_correction_to_dict(c) for c in corrections],
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset,
         }
 
         return jsonify(response_data), 200
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - API error boundary
         return handle_error(e)
 
 
-@corrections_bp.route('/corrections/<int:correction_id>', methods=['GET'])
+@corrections_bp.route("/corrections/<int:correction_id>", methods=["GET"])
 @require_authentication
 def get_correction(correction_id: int) -> tuple[Response, int]:
     """GET /api/v2/corrections/<correction_id> - Get a specific correction by ID.
@@ -121,19 +118,20 @@ def get_correction(correction_id: int) -> tuple[Response, int]:
     try:
         correction_repo = _get_correction_repository()
         correction = correction_repo.find_by_user_and_id(
-            cast(int, user.id), correction_id  # type: ignore[arg-type]
+            cast(int, user.id),
+            correction_id,  # type: ignore[arg-type]
         )
 
         if not correction:
-            return jsonify({'error': 'Correction not found'}), 404
+            return jsonify({"error": "Correction not found"}), 404
 
         return jsonify(_correction_to_dict(correction)), 200
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - API error boundary
         return handle_error(e)
 
 
-@corrections_bp.route('/corrections', methods=['POST'])
+@corrections_bp.route("/corrections", methods=["POST"])
 @require_authentication
 @require_csrf
 def create_correction() -> tuple[Response, int]:
@@ -162,30 +160,30 @@ def create_correction() -> tuple[Response, int]:
     try:
         data = request.get_json()
         if not data:
-            return jsonify({'error': 'No data provided'}), 400
+            return jsonify({"error": "No data provided"}), 400
 
         # Validate required fields
-        if 'original_partner' not in data:
-            return jsonify({'error': 'original_partner is required'}), 400
+        if "original_partner" not in data:
+            return jsonify({"error": "original_partner is required"}), 400
 
         correction_repo = _get_correction_repository()
 
         # Check if correction already exists for this user and partner
         existing = correction_repo.find_by_user_and_original_partner(
-            cast(int, user.id), data['original_partner']  # type: ignore[arg-type]
+            cast(int, user.id),
+            data["original_partner"],  # type: ignore[arg-type]
         )
         if existing:
-            return jsonify({
-                'error': 'Correction for this partner already exists',
-                'code': 'DUPLICATE_CORRECTION'
-            }), 409
+            return jsonify(
+                {"error": "Correction for this partner already exists", "code": "DUPLICATE_CORRECTION"}
+            ), 409
 
         # Create new correction
         correction = CorrectionDB(
             user_id=cast(int, user.id),  # type: ignore[arg-type]
-            original_partner=data['original_partner'],
-            corrected_partner=data.get('corrected_partner'),
-            corrected_category_id=data.get('corrected_category_id')
+            original_partner=data["original_partner"],
+            corrected_partner=data.get("corrected_partner"),
+            corrected_category_id=data.get("corrected_category_id"),
         )
 
         saved_correction = correction_repo.create(correction)
@@ -195,17 +193,17 @@ def create_correction() -> tuple[Response, int]:
             correction_service.share_if_opted_in(
                 user,
                 cast(str, saved_correction.original_partner),
-                cast(Optional[str], saved_correction.corrected_partner),
-                cast(str, saved_correction.corrected_category_id)
+                cast(str | None, saved_correction.corrected_partner),
+                cast(str, saved_correction.corrected_category_id),
             )
 
         return jsonify(_correction_to_dict(saved_correction)), 201
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - API error boundary
         return handle_error(e)
 
 
-@corrections_bp.route('/corrections/<int:correction_id>', methods=['PUT'])
+@corrections_bp.route("/corrections/<int:correction_id>", methods=["PUT"])
 @require_authentication
 @require_csrf
 def update_correction(correction_id: int) -> tuple[Response, int]:
@@ -236,25 +234,26 @@ def update_correction(correction_id: int) -> tuple[Response, int]:
     try:
         data = request.get_json()
         if not data:
-            return jsonify({'error': 'No data provided'}), 400
+            return jsonify({"error": "No data provided"}), 400
 
         correction_repo = _get_correction_repository()
         correction = correction_repo.find_by_user_and_id(
-            cast(int, user.id), correction_id  # type: ignore[arg-type]
+            cast(int, user.id),
+            correction_id,  # type: ignore[arg-type]
         )
 
         if not correction:
-            return jsonify({'error': 'Correction not found'}), 404
+            return jsonify({"error": "Correction not found"}), 404
 
         # Collect update data
-        update_data: dict[str, Any] = {}
-        if 'corrected_partner' in data:
-            update_data['corrected_partner'] = data['corrected_partner']
-        if 'corrected_category_id' in data:
-            update_data['corrected_category_id'] = data['corrected_category_id']
+        update_data: dict[str, object] = {}
+        if "corrected_partner" in data:
+            update_data["corrected_partner"] = data["corrected_partner"]
+        if "corrected_category_id" in data:
+            update_data["corrected_category_id"] = data["corrected_category_id"]
 
         if not update_data:
-            return jsonify({'error': 'No valid fields to update'}), 400
+            return jsonify({"error": "No valid fields to update"}), 400
 
         # Update correction
         correction_repo.update(correction_id, **update_data)
@@ -263,24 +262,24 @@ def update_correction(correction_id: int) -> tuple[Response, int]:
         updated_correction = correction_repo.find_by_id(correction_id)
 
         if not updated_correction:
-            return jsonify({'error': 'Failed to update correction'}), 500
+            return jsonify({"error": "Failed to update correction"}), 500
 
         correction_service = _get_correction_service()
         if updated_correction.corrected_category_id:
             correction_service.share_if_opted_in(
                 user,
                 cast(str, updated_correction.original_partner),
-                cast(Optional[str], updated_correction.corrected_partner),
-                cast(str, updated_correction.corrected_category_id)
+                cast(str | None, updated_correction.corrected_partner),
+                cast(str, updated_correction.corrected_category_id),
             )
 
         return jsonify(_correction_to_dict(updated_correction)), 200
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - API error boundary
         return handle_error(e)
 
 
-@corrections_bp.route('/corrections/<int:correction_id>', methods=['DELETE'])
+@corrections_bp.route("/corrections/<int:correction_id>", methods=["DELETE"])
 @require_authentication
 @require_csrf
 def delete_correction(correction_id: int) -> tuple[Response, int]:
@@ -306,16 +305,17 @@ def delete_correction(correction_id: int) -> tuple[Response, int]:
     try:
         correction_repo = _get_correction_repository()
         correction = correction_repo.find_by_user_and_id(
-            cast(int, user.id), correction_id  # type: ignore[arg-type]
+            cast(int, user.id),
+            correction_id,  # type: ignore[arg-type]
         )
 
         if not correction:
-            return jsonify({'error': 'Correction not found'}), 404
+            return jsonify({"error": "Correction not found"}), 404
 
         # Delete correction
         correction_repo.delete(correction_id)
 
-        return jsonify({'message': 'Correction deleted successfully'}), 200
+        return jsonify({"message": "Correction deleted successfully"}), 200
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - API error boundary
         return handle_error(e)

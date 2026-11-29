@@ -24,31 +24,29 @@ class TestFrontendRoutesSourcemapBlocking:
         Returns:
             Flask test client with a populated dist folder.
         """
-        (tmp_path / 'js').mkdir()
-        (tmp_path / 'js' / 'main.js').write_text('console.log("main")')
-        (tmp_path / 'js' / 'main.js.map').write_text('{"version": 3}')
-        (tmp_path / 'index.html').write_text('<html></html>')
+        (tmp_path / "js").mkdir()
+        (tmp_path / "js" / "main.js").write_text('console.log("main")')
+        (tmp_path / "js" / "main.js.map").write_text('{"version": 3}')
+        (tmp_path / "index.html").write_text("<html></html>")
 
         app = create_app()
-        app.config['FRONTEND_STATIC_FOLDER'] = str(tmp_path)
-        app.config['TESTING'] = True
+        app.config["FRONTEND_STATIC_FOLDER"] = str(tmp_path)
+        app.config["TESTING"] = True
         return app.test_client()
 
-    def test_map_request_returns_404_even_when_file_exists(
-        self, client_with_maps
-    ):
+    def test_map_request_returns_404_even_when_file_exists(self, client_with_maps):
         """A .map file present in dist is never served."""
-        response = client_with_maps.get('/js/main.js.map')
+        response = client_with_maps.get("/js/main.js.map")
         assert response.status_code == 404
 
     def test_js_asset_still_served(self, client_with_maps):
         """Regular assets from dist are served normally."""
-        response = client_with_maps.get('/js/main.js')
+        response = client_with_maps.get("/js/main.js")
         assert response.status_code == 200
-        assert b'main' in response.data
+        assert b"main" in response.data
 
     def test_spa_route_still_served(self, client_with_maps):
         """Unknown paths fall back to index.html."""
-        response = client_with_maps.get('/categories')
+        response = client_with_maps.get("/categories")
         assert response.status_code == 200
-        assert b'<html>' in response.data
+        assert b"<html>" in response.data

@@ -4,8 +4,10 @@ This module tests that the OpenAPI schema is valid, complete, and
 correctly served by the API endpoint. It also verifies that every
 registered v2 API route and method is documented in the schema.
 """
-import re
+
 import json
+import re
+
 from whatsthedamage.api.v2.schema import get_openapi_schema
 
 
@@ -18,7 +20,7 @@ def _documented_path(rule: str) -> str:
     Returns:
         OpenAPI path (e.g. /transactions/{id}).
     """
-    path = rule[len("/api/v2"):]
+    path = rule[len("/api/v2") :]
     return re.sub(r"<(?:[^:>]*:)?(\w+)>", r"{\1}", path)
 
 
@@ -131,18 +133,12 @@ class TestOpenApiSchemaStructure:
         ]
 
         for schema_name in expected_schemas:
-            assert schema_name in schemas, (
-                f"Schema {schema_name} not found in components"
-            )
+            assert schema_name in schemas, f"Schema {schema_name} not found in components"
 
     def test_all_schema_refs_resolve(self):
         """Test that every schema reference resolves to a component."""
         schema = get_openapi_schema()
-        refs = set(
-            re.findall(
-                r"#/components/schemas/(\w+)", json.dumps(schema)
-            )
-        )
+        refs = set(re.findall(r"#/components/schemas/(\w+)", json.dumps(schema)))
         defined = set(schema["components"]["schemas"].keys())
         unresolved = refs - defined
         assert not unresolved, f"Unresolved refs: {unresolved}"
@@ -222,9 +218,7 @@ class TestOpenApiSchemaContent:
     def test_processing_request_has_all_fields(self):
         """Test that ProcessingRequest schema has all required fields."""
         schema = get_openapi_schema()
-        processing_request = schema["components"]["schemas"][
-            "ProcessingRequest"
-        ]
+        processing_request = schema["components"]["schemas"]["ProcessingRequest"]
 
         required_fields = ["csv_file"]
         assert processing_request["required"] == required_fields
@@ -241,16 +235,12 @@ class TestOpenApiSchemaContent:
         ]
 
         for field in all_fields:
-            assert field in processing_request["properties"], (
-                f"Field {field} not found in ProcessingRequest"
-            )
+            assert field in processing_request["properties"], f"Field {field} not found in ProcessingRequest"
 
     def test_update_me_request_has_optional_fields(self):
         """Test UpdateMeRequest fields and their types."""
         schema = get_openapi_schema()
-        update_me_request = schema["components"]["schemas"][
-            "UpdateMeRequest"
-        ]
+        update_me_request = schema["components"]["schemas"]["UpdateMeRequest"]
 
         # At least one field must be present; neither is required
         assert "required" not in update_me_request
@@ -261,9 +251,7 @@ class TestOpenApiSchemaContent:
     def test_error_response_has_correct_structure(self):
         """Test that ErrorResponse schema matches the Pydantic model."""
         schema = get_openapi_schema()
-        error_response = schema["components"]["schemas"][
-            "ErrorResponse"
-        ]
+        error_response = schema["components"]["schemas"]["ErrorResponse"]
 
         assert error_response["required"] == ["code", "message"]
         properties = error_response["properties"]
@@ -307,9 +295,7 @@ class TestOpenApiSchemaContent:
             ("/auth/reset-password", "post"),
         ]:
             operation = paths[path][method]
-            assert "security" not in operation, (
-                f"{method.upper()} {path} should be public"
-            )
+            assert "security" not in operation, f"{method.upper()} {path} should be public"
 
     def test_schema_is_valid_json(self):
         """Test that schema can be serialized to JSON."""
@@ -334,10 +320,7 @@ class TestOpenApiRouteCoverage:
             if not rule.rule.startswith("/api/v2"):
                 continue
             path = _documented_path(rule.rule)
-            assert path in documented, (
-                f"Route {rule.rule} is not documented in the "
-                f"OpenAPI schema"
-            )
+            assert path in documented, f"Route {rule.rule} is not documented in the OpenAPI schema"
 
     def test_schema_documents_all_v2_methods(self, api_client_with_mock):
         """Test that every v2 route's methods are documented."""
@@ -351,10 +334,7 @@ class TestOpenApiRouteCoverage:
             for method in rule.methods:
                 if method in ("HEAD", "OPTIONS"):
                     continue
-                assert method.lower() in paths[path], (
-                    f"{method} {rule.rule} is not documented in "
-                    f"the OpenAPI schema"
-                )
+                assert method.lower() in paths[path], f"{method} {rule.rule} is not documented in the OpenAPI schema"
 
 
 class TestOpenApiEndpoint:
@@ -362,21 +342,19 @@ class TestOpenApiEndpoint:
 
     def test_openapi_endpoint_returns_200(self, api_client_with_mock):
         """Test that GET /api/v2/openapi.json returns 200."""
-        response = api_client_with_mock.get('/api/v2/openapi.json')
+        response = api_client_with_mock.get("/api/v2/openapi.json")
         assert response.status_code == 200
 
     def test_openapi_endpoint_returns_json(self, api_client_with_mock):
         """Test that GET /api/v2/openapi.json returns valid JSON."""
-        response = api_client_with_mock.get('/api/v2/openapi.json')
+        response = api_client_with_mock.get("/api/v2/openapi.json")
         data = response.get_json()
         assert data is not None
         assert isinstance(data, dict)
 
-    def test_openapi_endpoint_returns_complete_schema(
-        self, api_client_with_mock
-    ):
+    def test_openapi_endpoint_returns_complete_schema(self, api_client_with_mock):
         """Test that GET /api/v2/openapi.json returns complete schema."""
-        response = api_client_with_mock.get('/api/v2/openapi.json')
+        response = api_client_with_mock.get("/api/v2/openapi.json")
         data = response.get_json()
 
         # Verify basic structure
@@ -393,11 +371,9 @@ class TestOpenApiEndpoint:
         assert "/csv-profiles" in data["paths"]
         assert "/openapi.json" in data["paths"]
 
-    def test_openapi_endpoint_returns_valid_openapi(
-        self, api_client_with_mock
-    ):
+    def test_openapi_endpoint_returns_valid_openapi(self, api_client_with_mock):
         """Test that GET /api/v2/openapi.json returns valid OpenAPI."""
-        response = api_client_with_mock.get('/api/v2/openapi.json')
+        response = api_client_with_mock.get("/api/v2/openapi.json")
         data = response.get_json()
 
         # Check OpenAPI version
@@ -413,12 +389,10 @@ class TestOpenApiEndpoint:
         servers = data.get("servers", [])
         assert len(servers) > 0
 
-    def test_openapi_schema_matches_function_output(
-        self, api_client_with_mock
-    ):
+    def test_openapi_schema_matches_function_output(self, api_client_with_mock):
         """Test that /api/v2/openapi.json response matches schema."""
         # Get schema from endpoint
-        response = api_client_with_mock.get('/api/v2/openapi.json')
+        response = api_client_with_mock.get("/api/v2/openapi.json")
         endpoint_schema = response.get_json()
 
         # Get schema from function

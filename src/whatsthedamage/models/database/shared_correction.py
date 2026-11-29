@@ -4,8 +4,9 @@ SQLAlchemy ORM model for storing anonymized shared corrections that can be
 used across users (foundation for US-6).
 """
 
-from datetime import datetime, UTC
-from sqlalchemy import Column, Integer, String, DateTime, Index
+from datetime import UTC, datetime
+
+from sqlalchemy import Column, DateTime, Index, Integer, String
 from sqlalchemy.orm import relationship
 
 from whatsthedamage.models.database.base import Base
@@ -31,7 +32,7 @@ class SharedCorrection(Base):
     names and categories are contributed.
     """
 
-    __tablename__ = 'shared_corrections'
+    __tablename__ = "shared_corrections"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
 
@@ -49,17 +50,17 @@ class SharedCorrection(Base):
     # User linkage used solely for erasure/withdrawal (never exposed
     # via the API)
     contributions = relationship(
-        'SharedCorrectionContribution',
-        back_populates='shared_correction',
-        cascade='all, delete-orphan',
-        passive_deletes=True
+        "SharedCorrectionContribution",
+        back_populates="shared_correction",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
     # Indexes for performance
     __table_args__ = (
-        Index('ix_shared_corrections_original_hash', 'original_partner_hash', unique=True),
-        Index('ix_shared_corrections_category', 'corrected_category_id'),
-        Index('ix_shared_corrections_contributed_at', 'contributed_at'),
+        Index("ix_shared_corrections_original_hash", "original_partner_hash", unique=True),
+        Index("ix_shared_corrections_category", "corrected_category_id"),
+        Index("ix_shared_corrections_contributed_at", "contributed_at"),
     )
 
     def __repr__(self) -> str:

@@ -15,19 +15,17 @@ Implements the retention policy (see docs/retention-policy.md):
   (they contain IP address and user agent data).
 """
 
-from datetime import datetime, timedelta, UTC
-from typing import Any, Optional, cast
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import cast
+
+from flask import Flask
+from sqlalchemy.orm import Session as SqlAlchemySession
 
 from whatsthedamage.models.database.user import User as UserDB
-from whatsthedamage.models.repositories.user_repository import (
-    SqlAlchemyUserRepository
-)
-from whatsthedamage.models.repositories.session_repository import (
-    SqlAlchemySessionRepository
-)
-from whatsthedamage.models.repositories.unit_of_work import (
-    SqlAlchemyUnitOfWork
-)
+from whatsthedamage.models.repositories.session_repository import SqlAlchemySessionRepository
+from whatsthedamage.models.repositories.unit_of_work import SqlAlchemyUnitOfWork
+from whatsthedamage.models.repositories.user_repository import SqlAlchemyUserRepository
 from whatsthedamage.services.auth_errors import InvalidPasswordError
 from whatsthedamage.services.password_service import PasswordService
 from whatsthedamage.utils.logging import get_logger
@@ -62,9 +60,9 @@ class RetentionService:
         user_repository: SqlAlchemyUserRepository,
         session_repository: SqlAlchemySessionRepository,
         password_service: PasswordService,
-        session_factory: Any,
+        session_factory: Callable[[], SqlAlchemySession],
         deletion_grace_days: int = 7,
-        inactivity_days: int = 180
+        inactivity_days: int = 180,
     ):
         """Initialize RetentionService.
 
@@ -89,10 +87,7 @@ class RetentionService:
         self.logger = get_logger(__name__)
 
     def request_account_deletion(
-        self,
-        user: UserDB,
-        password: str,
-        revoke_shared_corrections: bool = False
+        self, user: UserDB, password: str, revoke_shared_corrections: bool = False
     ) -> datetime:
         """Schedule the user's account deletion.
 
@@ -115,44 +110,42 @@ class RetentionService:
         Raises:
             ValueError: If the password is incorrect.
         """
-        if not self.password_service.verify_password(
-            password, cast(str, user.password_hash)
-        ):
+        if not self.password_service.verify_password(password, cast(str, user.password_hash)):
             self.logger.warning(
                 "Account deletion request failed: invalid password",
-                extra={"context": {
-                    "action": "account_deletion",
-                    "status": "failed",
-                    "reason": "invalid_password",
-                    "user_id": user.id
-                }}
+                extra={
+                    "context": {
+                        "action": "account_deletion",
+                        "status": "failed",
+                        "reason": "invalid_password",
+                        "user_id": user.id,
+                    }
+                },
             )
             raise InvalidPasswordError("Invalid password")
 
-        scheduled_deletion_at = datetime.now(UTC) + timedelta(
-            days=self.deletion_grace_days
-        )
+        scheduled_deletion_at = datetime.now(UTC) + timedelta(days=self.deletion_grace_days)
 
         self.user_repository.schedule_deletion(
-            cast(int, user.id),
-            scheduled_deletion_at,
-            revoke_shared_corrections=revoke_shared_corrections
+            cast(int, user.id), scheduled_deletion_at, revoke_shared_corrections=revoke_shared_corrections
         )
         self.session_repository.revoke_by_user_id(cast(int, user.id))
 
         self.logger.info(
             "Account deletion scheduled",
-            extra={"context": {
-                "action": "account_deletion",
-                "status": "scheduled",
-                "user_id": user.id,
-                "scheduled_deletion_at": scheduled_deletion_at.isoformat(),
-                "revoke_shared_corrections": revoke_shared_corrections
-            }}
+            extra={
+                "context": {
+                    "action": "account_deletion",
+                    "status": "scheduled",
+                    "user_id": user.id,
+                    "scheduled_deletion_at": scheduled_deletion_at.isoformat(),
+                    "revoke_shared_corrections": revoke_shared_corrections,
+                }
+            },
         )
         return scheduled_deletion_at
 
-    def purge(self, now: Optional[datetime] = None) -> dict[str, int]:
+    def purge(self, now: datetime | None = None) -> dict[str, int]:
         """Run the retention purge job.
 
         Deletes accounts whose deletion grace period has elapsed and
@@ -180,45 +173,41 @@ class RetentionService:
 
         accounts_deleted = self._purge_due_deletions(now)
         inactive_accounts_deleted = self._purge_inactive_users(now)
-        pending_registrations_deleted = (
-            self.user_repository.delete_expired_pending(now)
-        )
-        expired_sessions_deleted = (
-            self.session_repository.cleanup_expired_and_revoked()
-        )
+        pending_registrations_deleted = self.user_repository.delete_expired_pending(now)
+        expired_sessions_deleted = self.session_repository.cleanup_expired_and_revoked()
         if expired_sessions_deleted:
             self.logger.info(
                 "Expired and revoked sessions deleted",
-                extra={"context": {
-                    "action": "retention_purge",
-                    "status": "sessions_deleted",
-                    "expired_sessions_deleted": expired_sessions_deleted
-                }}
+                extra={
+                    "context": {
+                        "action": "retention_purge",
+                        "status": "sessions_deleted",
+                        "expired_sessions_deleted": expired_sessions_deleted,
+                    }
+                },
             )
 
         if pending_registrations_deleted:
             self.logger.info(
                 "Expired pending registrations deleted",
-                extra={"context": {
-                    "action": "retention_purge",
-                    "status": "pending_registrations_deleted",
-                    "pending_registrations_deleted": pending_registrations_deleted
-                }}
+                extra={
+                    "context": {
+                        "action": "retention_purge",
+                        "status": "pending_registrations_deleted",
+                        "pending_registrations_deleted": pending_registrations_deleted,
+                    }
+                },
             )
 
         result = {
-            'accounts_deleted': accounts_deleted,
-            'inactive_accounts_deleted': inactive_accounts_deleted,
-            'expired_sessions_deleted': expired_sessions_deleted,
-            'pending_registrations_deleted': pending_registrations_deleted,
+            "accounts_deleted": accounts_deleted,
+            "inactive_accounts_deleted": inactive_accounts_deleted,
+            "expired_sessions_deleted": expired_sessions_deleted,
+            "pending_registrations_deleted": pending_registrations_deleted,
         }
         self.logger.info(
             "Retention purge completed",
-            extra={"context": {
-                "action": "retention_purge",
-                "status": "success",
-                **result
-            }}
+            extra={"context": {"action": "retention_purge", "status": "success", **result}},
         )
         return result
 
@@ -237,24 +226,21 @@ class RetentionService:
         """
         user_id = cast(int, user.id)
         with SqlAlchemyUnitOfWork(self.session_factory) as uow:
-            counts = uow.purge_user(
-                user_id,
-                revoke_shared_corrections=bool(user.revoke_shared_corrections)
-            )
+            counts = uow.purge_user(user_id, revoke_shared_corrections=bool(user.revoke_shared_corrections))
             uow.commit()
 
-        action = 'contributions_withdrawn' if (
-            'contributions_withdrawn' in counts
-        ) else 'contribution_links_deleted'
+        action = "contributions_withdrawn" if ("contributions_withdrawn" in counts) else "contribution_links_deleted"
         self.logger.info(
             "Account personal data purged",
-            extra={"context": {
-                "action": "retention_purge",
-                "status": "personal_data_purged",
-                "user_id": user_id,
-                action: counts.get(action, 0),
-                **counts
-            }}
+            extra={
+                "context": {
+                    "action": "retention_purge",
+                    "status": "personal_data_purged",
+                    "user_id": user_id,
+                    action: counts.get(action, 0),
+                    **counts,
+                }
+            },
         )
 
     def _purge_due_deletions(self, now: datetime) -> int:
@@ -271,11 +257,7 @@ class RetentionService:
             self._delete_account(user)
             self.logger.info(
                 "Account deleted after grace period",
-                extra={"context": {
-                    "action": "retention_purge",
-                    "status": "account_deleted",
-                    "user_id": user.id
-                }}
+                extra={"context": {"action": "retention_purge", "status": "account_deleted", "user_id": user.id}},
             )
         return len(due_users)
 
@@ -300,17 +282,19 @@ class RetentionService:
             self._delete_account(user)
             self.logger.info(
                 "Account deleted after inactivity",
-                extra={"context": {
-                    "action": "retention_purge",
-                    "status": "account_deleted",
-                    "reason": "inactivity",
-                    "user_id": user.id
-                }}
+                extra={
+                    "context": {
+                        "action": "retention_purge",
+                        "status": "account_deleted",
+                        "reason": "inactivity",
+                        "user_id": user.id,
+                    }
+                },
             )
         return len(inactive_users)
 
 
-def create_retention_service_from_app(app: Any) -> RetentionService:
+def create_retention_service_from_app(app: Flask) -> RetentionService:
     """Build a RetentionService from a Flask application's extensions.
 
     Args:
@@ -324,10 +308,10 @@ def create_retention_service_from_app(app: Any) -> RetentionService:
 
     auth_config = get_auth_config()
     return RetentionService(
-        user_repository=app.extensions['user_repository'],
-        session_repository=app.extensions['session_repository'],
-        password_service=app.extensions['password_service'],
-        session_factory=app.extensions['db_session_factory'],
+        user_repository=app.extensions["user_repository"],
+        session_repository=app.extensions["session_repository"],
+        password_service=app.extensions["password_service"],
+        session_factory=app.extensions["db_session_factory"],
         deletion_grace_days=auth_config.ACCOUNT_DELETION_GRACE_DAYS,
-        inactivity_days=auth_config.RETENTION_INACTIVITY_DAYS
+        inactivity_days=auth_config.RETENTION_INACTIVITY_DAYS,
     )

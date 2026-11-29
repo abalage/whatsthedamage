@@ -1,5 +1,7 @@
-import pytest
 from datetime import datetime
+
+import pytest
+
 from whatsthedamage.models.domain.row_filter import RowFilter
 
 

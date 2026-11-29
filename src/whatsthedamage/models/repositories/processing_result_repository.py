@@ -4,7 +4,6 @@ Provides data access for ProcessingResult entities using SQLAlchemy ORM.
 Implements the repository pattern for processing result persistence and retrieval.
 """
 
-from typing import Any, Optional, cast
 from sqlalchemy.orm import Session as SqlAlchemySession
 
 from whatsthedamage.models.database.processing_result import ProcessingResult as ProcessingResultDB
@@ -32,13 +31,13 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
         """
         with self._write() as session:
             # Check if result_id already exists
-            existing = session.query(ProcessingResultDB).filter(
-                ProcessingResultDB.result_id == processing_result.result_id
-            ).first()
+            existing = (
+                session.query(ProcessingResultDB)
+                .filter(ProcessingResultDB.result_id == processing_result.result_id)
+                .first()
+            )
             if existing:
-                raise ValueError(
-                    f"ProcessingResult with result_id '{processing_result.result_id}' already exists"
-                )
+                raise ValueError(f"ProcessingResult with result_id '{processing_result.result_id}' already exists")
 
             session.add(processing_result)
             return processing_result
@@ -61,7 +60,7 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
         session.flush()
         return processing_result
 
-    def find_by_id(self, result_id: str) -> Optional[ProcessingResultDB]:
+    def find_by_id(self, result_id: str) -> ProcessingResultDB | None:
         """Find processing result by result_id.
 
         Args:
@@ -71,16 +70,15 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
             ProcessingResult entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(ProcessingResultDB).filter(  # type: ignore[no-any-return]
-                ProcessingResultDB.result_id == result_id
-            ).first()
+            return (
+                session.query(ProcessingResultDB)
+                .filter(  # type: ignore[no-any-return]
+                    ProcessingResultDB.result_id == result_id
+                )
+                .first()
+            )
 
-    def find_by_user_id(
-        self,
-        user_id: int,
-        limit: int = 100,
-        offset: int = 0
-    ) -> list[ProcessingResultDB]:
+    def find_by_user_id(self, user_id: int, limit: int = 100, offset: int = 0) -> list[ProcessingResultDB]:
         """Find processing results by user ID with pagination.
 
         Args:
@@ -92,15 +90,18 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
             List of ProcessingResult entities for the user.
         """
         with self._read() as session:
-            return session.query(ProcessingResultDB).filter(  # type: ignore[no-any-return]
-                ProcessingResultDB.user_id == user_id
-            ).order_by(ProcessingResultDB.created_at.desc()).offset(offset).limit(limit).all()
+            return (
+                session.query(ProcessingResultDB)
+                .filter(  # type: ignore[no-any-return]
+                    ProcessingResultDB.user_id == user_id
+                )
+                .order_by(ProcessingResultDB.created_at.desc())
+                .offset(offset)
+                .limit(limit)
+                .all()
+            )
 
-    def find_by_user_and_result_id(
-        self,
-        user_id: int,
-        result_id: str
-    ) -> Optional[ProcessingResultDB]:
+    def find_by_user_and_result_id(self, user_id: int, result_id: str) -> ProcessingResultDB | None:
         """Find processing result by user ID and result_id.
 
         Args:
@@ -111,12 +112,15 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
             ProcessingResult entity if found and belongs to user, None otherwise.
         """
         with self._read() as session:
-            return session.query(ProcessingResultDB).filter(  # type: ignore[no-any-return]
-                ProcessingResultDB.result_id == result_id,
-                ProcessingResultDB.user_id == user_id
-            ).first()
+            return (
+                session.query(ProcessingResultDB)
+                .filter(  # type: ignore[no-any-return]
+                    ProcessingResultDB.result_id == result_id, ProcessingResultDB.user_id == user_id
+                )
+                .first()
+            )
 
-    def update(self, result_id: str, **kwargs: Any) -> bool:
+    def update(self, result_id: str, **kwargs: object) -> bool:
         """Update a processing result.
 
         Args:
@@ -127,9 +131,9 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
             True if processing result was found and updated, False otherwise.
         """
         with self._write() as session:
-            processing_result = session.query(ProcessingResultDB).filter(
-                ProcessingResultDB.result_id == result_id
-            ).first()
+            processing_result = (
+                session.query(ProcessingResultDB).filter(ProcessingResultDB.result_id == result_id).first()
+            )
             if processing_result:
                 for key, value in kwargs.items():
                     setattr(processing_result, key, value)
@@ -146,9 +150,9 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
             True if processing result was found and deleted, False otherwise.
         """
         with self._write() as session:
-            processing_result = session.query(ProcessingResultDB).filter(
-                ProcessingResultDB.result_id == result_id
-            ).first()
+            processing_result = (
+                session.query(ProcessingResultDB).filter(ProcessingResultDB.result_id == result_id).first()
+            )
             if processing_result:
                 session.delete(processing_result)
                 return True
@@ -164,14 +168,10 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
             Number of processing results deleted.
         """
         with self._write() as session:
-            result = session.query(ProcessingResultDB).filter(
-                ProcessingResultDB.user_id == user_id
-            ).delete()
+            result = session.query(ProcessingResultDB).filter(ProcessingResultDB.user_id == user_id).delete()
             return result  # type: ignore[no-any-return]
 
-    def delete_by_user_id_in_session(
-        self, session: SqlAlchemySession, user_id: int
-    ) -> int:
+    def delete_by_user_id_in_session(self, session: SqlAlchemySession, user_id: int) -> int:
         """Delete a user's processing results inside an existing session.
 
         The caller owns the session and controls commit and rollback,
@@ -184,8 +184,5 @@ class SqlAlchemyProcessingResultRepository(SqlAlchemyBaseRepository[ProcessingRe
         Returns:
             Number of processing results deleted.
         """
-        result = session.query(ProcessingResultDB).filter(
-            ProcessingResultDB.user_id == user_id
-        ).delete()
+        result = session.query(ProcessingResultDB).filter(ProcessingResultDB.user_id == user_id).delete()
         return result  # type: ignore[no-any-return]
-

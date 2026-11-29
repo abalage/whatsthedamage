@@ -8,19 +8,22 @@ Each endpoint in api/v2/endpoints.py should return one of these models.
 For new endpoints, consider using the ApiEnvelope<T> wrapper for standardized
 response format with metadata and hypermedia links.
 """
-from pydantic import BaseModel, Field, ConfigDict, field_validator
-from typing import Dict, List, Optional, Any, Generic, TypeVar
-from datetime import datetime, UTC
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Generic, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from whatsthedamage.models.common.display_fields import DisplayRawField
 from whatsthedamage.models.domain.account import Account
 from whatsthedamage.models.domain.dt_models import TransactionDetail
-from whatsthedamage.models.common.display_fields import DisplayRawField
-
 
 # =============================================================================
 # Standard Response Envelope (for new endpoints)
 # =============================================================================
 
-T = TypeVar('T')
+T = TypeVar("T")
+
 
 class ApiEnvelope(BaseModel, Generic[T]):
     """Standard response envelope for API v2 endpoints.
@@ -54,24 +57,23 @@ class ApiEnvelope(BaseModel, Generic[T]):
                 links={'self': '/api/v2/new-endpoint'}
             )
     """
-    status: str = Field(
-        default="success",
-        description="Response status: 'success' for 2xx, 'error' for 4xx/5xx"
+
+    if TYPE_CHECKING:
+        # Narrow pydantic's Any-typed inherited fields so the dataclass_transform
+        # synthesized __init__ carries no explicit Any (mypy disallow_any_explicit).
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
+    status: str = Field(default="success", description="Response status: 'success' for 2xx, 'error' for 4xx/5xx")
+    data: T = Field(description="Endpoint-specific response data payload")
+    meta: dict[str, object] = Field(
+        default_factory=dict, description="Response metadata including timestamp, request_id, version"
     )
-    data: T = Field(
-        description="Endpoint-specific response data payload"
-    )
-    meta: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="Response metadata including timestamp, request_id, version"
-    )
-    links: Dict[str, str] = Field(
-        default_factory=dict,
-        description="Hypermedia links for navigation (self, related, etc.)"
+    links: dict[str, str] = Field(
+        default_factory=dict, description="Hypermedia links for navigation (self, related, etc.)"
     )
     timestamp: datetime = Field(
-        default_factory=lambda: datetime.now(UTC),
-        description="Response generation timestamp in UTC"
+        default_factory=lambda: datetime.now(UTC), description="Response generation timestamp in UTC"
     )
 
     model_config = ConfigDict(
@@ -79,16 +81,9 @@ class ApiEnvelope(BaseModel, Generic[T]):
             "example": {
                 "status": "success",
                 "data": {"result_id": "...", "items": []},
-                "meta": {
-                    "request_id": "req_abc123",
-                    "version": "v2",
-                    "api_version": "2.0"
-                },
-                "links": {
-                    "self": "/api/v2/new-endpoint",
-                    "doc": "/docs/api/v2/new-endpoint"
-                },
-                "timestamp": "2025-01-01T00:00:00Z"
+                "meta": {"request_id": "req_abc123", "version": "v2", "api_version": "2.0"},
+                "links": {"self": "/api/v2/new-endpoint", "doc": "/docs/api/v2/new-endpoint"},
+                "timestamp": "2025-01-01T00:00:00Z",
             }
         }
     )
@@ -98,25 +93,40 @@ class ApiEnvelope(BaseModel, Generic[T]):
 # Process Endpoint Response
 
 
-
 # =============================================================================
 # Results Endpoint Responses
 # =============================================================================
 
+
 class DrilldownUrlInfo(BaseModel):
     """URL information for drilldown navigation."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     category_url: str = Field(description="URL to view category details")
     category_id: str = Field(description="Category identifier")
 
 
 class MonthUrlInfo(BaseModel):
     """URL information for month navigation."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     month_url: str = Field(description="URL to view month details")
     month_id: str = Field(description="Month identifier")
 
 
 class CellUrlInfo(BaseModel):
     """URL information for cell navigation."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     cell_url: str = Field(description="URL to view cell/transaction details")
     category_id: str = Field(description="Category identifier for the cell")
     month_id: str = Field(description="Month identifier for the cell")
@@ -124,22 +134,19 @@ class CellUrlInfo(BaseModel):
 
 class DrilldownUrls(BaseModel):
     """All drilldown URLs for a single account."""
-    account_id: Optional[str] = Field(
-        default=None,
-        description="Account identifier"
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
+    account_id: str | None = Field(default=None, description="Account identifier")
+    category_urls: dict[str, DrilldownUrlInfo] = Field(
+        default_factory=dict, description="Category drilldown URLs mapped by category ID"
     )
-    category_urls: Dict[str, DrilldownUrlInfo] = Field(
-        default_factory=dict,
-        description="Category drilldown URLs mapped by category ID"
+    month_urls: dict[str, MonthUrlInfo] = Field(
+        default_factory=dict, description="Month drilldown URLs mapped by month ID"
     )
-    month_urls: Dict[str, MonthUrlInfo] = Field(
-        default_factory=dict,
-        description="Month drilldown URLs mapped by month ID"
-    )
-    cell_urls: Dict[str, CellUrlInfo] = Field(
-        default_factory=dict,
-        description="Cell drilldown URLs mapped by row ID"
-    )
+    cell_urls: dict[str, CellUrlInfo] = Field(default_factory=dict, description="Cell drilldown URLs mapped by row ID")
 
 
 class ResultsApiResponse(BaseModel):
@@ -153,17 +160,18 @@ class ResultsApiResponse(BaseModel):
         highlights: Statistical highlights mapped by row_id to highlight types
         drilldown_urls_by_account: Navigation URLs for drilldown views organized by account
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     result_id: str = Field(description="Unique identifier for this processing result")
-    accounts: List[Account] = Field(
-        description="List of account data with processing results"
+    accounts: list[Account] = Field(description="List of account data with processing results")
+    highlights: dict[str, list[str]] = Field(
+        default_factory=dict, description="Statistical highlights mapped by row_id to highlight types"
     )
-    highlights: Dict[str, List[str]] = Field(
-        default_factory=dict,
-        description="Statistical highlights mapped by row_id to highlight types"
-    )
-    drilldown_urls_by_account: Dict[str, DrilldownUrls] = Field(
-        default_factory=dict,
-        description="Drilldown navigation URLs organized by account ID"
+    drilldown_urls_by_account: dict[str, DrilldownUrls] = Field(
+        default_factory=dict, description="Drilldown navigation URLs organized by account ID"
     )
 
     model_config = ConfigDict(
@@ -171,20 +179,10 @@ class ResultsApiResponse(BaseModel):
             "example": {
                 "result_id": "550e8400-e29b-41d4-a716-446655440000",
                 "accounts_data": {
-                    "accounts": [
-                        {
-                            "id": "account_1",
-                            "name": "Primary Account",
-                            "dt_response": {
-                                "data": []
-                            }
-                        }
-                    ],
-                    "highlights": {
-                        "row_abc123": ["outlier", "pareto"]
-                    }
+                    "accounts": [{"id": "account_1", "name": "Primary Account", "dt_response": {"data": []}}],
+                    "highlights": {"row_abc123": ["outlier", "pareto"]},
                 },
-                "drilldown_urls_by_account": {}
+                "drilldown_urls_by_account": {},
             }
         }
     )
@@ -194,16 +192,20 @@ class ResultsApiResponse(BaseModel):
 # Drilldown Endpoint Responses
 # =============================================================================
 
+
 class MonthData(BaseModel):
     """Data for a single month in category months response.
 
     Frontend should use month_timestamp to format the month display name
     according to the current locale.
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     month_timestamp: int = Field(description="Unix timestamp for the month")
-    total: DisplayRawField = Field(
-        description="Total amount with display and raw values"
-    )
+    total: DisplayRawField = Field(description="Total amount with display and raw values")
     row_id: str = Field(description="Unique row identifier")
     cell_url: str = Field(description="URL for drilling down to cell details")
 
@@ -213,18 +215,24 @@ class CategoryMonthsApiResponse(BaseModel):
 
     Returns month-by-month aggregation for a specific category.
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     result_id: str = Field(description="Processing result identifier")
     account_id: str = Field(description="Account identifier")
     account_name: str = Field(description="Account display name")
     account_formatted_id: str = Field(description="Formatted account ID for display")
     account_currency: str = Field(description="Account currency code")
-    category_id: str = Field(description="Category identifier (e.g., 'grocery'). Frontend should use /categories endpoint to get display name.")
-    data: List[MonthData] = Field(
-        description="Month-by-month aggregation data for this category"
+    category_id: str = Field(
+        description=(
+            "Category identifier (e.g., 'grocery'). Frontend should use /categories endpoint to get display name."
+        )
     )
-    highlights: Optional[Dict[str, List[str]]] = Field(
-        default=None,
-        description="Statistical highlights for drilldown rows, mapped by row_id to highlight types"
+    data: list[MonthData] = Field(description="Month-by-month aggregation data for this category")
+    highlights: dict[str, list[str]] | None = Field(
+        default=None, description="Statistical highlights for drilldown rows, mapped by row_id to highlight types"
     )
 
     model_config = ConfigDict(
@@ -240,12 +248,10 @@ class CategoryMonthsApiResponse(BaseModel):
                         "month_timestamp": 1704067200,
                         "total": {"display": "-500.00", "raw": -500.0},
                         "row_id": "row_001",
-                        "cell_url": "/api/v2/results/.../transactions"
+                        "cell_url": "/api/v2/results/.../transactions",
                     }
                 ],
-                "highlights": {
-                    "row_001": ["outlier"]
-                }
+                "highlights": {"row_001": ["outlier"]},
             }
         }
     )
@@ -253,10 +259,13 @@ class CategoryMonthsApiResponse(BaseModel):
 
 class CategoryData(BaseModel):
     """Data for a single category in month categories response."""
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     category_id: str = Field(description="Category identifier")
-    total: DisplayRawField = Field(
-        description="Total amount with display and raw values"
-    )
+    total: DisplayRawField = Field(description="Total amount with display and raw values")
     row_id: str = Field(description="Unique row identifier")
     category_url: str = Field(description="URL for drilling down to category details")
 
@@ -267,6 +276,11 @@ class MonthCategoriesApiResponse(BaseModel):
     Returns category-by-category aggregation for a specific month.
     Frontend should use month_timestamp to format the month display name.
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     result_id: str = Field(description="Processing result identifier")
     account_id: str = Field(description="Account identifier")
     account_name: str = Field(description="Account display name")
@@ -274,12 +288,9 @@ class MonthCategoriesApiResponse(BaseModel):
     account_currency: str = Field(description="Account currency code")
     month_id: str = Field(description="Month identifier (opaque ID for URL routing)")
     month_timestamp: int = Field(description="Unix timestamp for the month")
-    data: List[CategoryData] = Field(
-        description="Category-by-category aggregation data for this month"
-    )
-    highlights: Optional[Dict[str, List[str]]] = Field(
-        default=None,
-        description="Statistical highlights for drilldown rows, mapped by row_id to highlight types"
+    data: list[CategoryData] = Field(description="Category-by-category aggregation data for this month")
+    highlights: dict[str, list[str]] | None = Field(
+        default=None, description="Statistical highlights for drilldown rows, mapped by row_id to highlight types"
     )
 
     model_config = ConfigDict(
@@ -297,35 +308,44 @@ class MonthCategoriesApiResponse(BaseModel):
                         "category_id": "grocery",
                         "total": {"display": "-150.00", "raw": -150.0},
                         "row_id": "row_001",
-                        "category_url": "/api/v2/results/.../transactions"
+                        "category_url": "/api/v2/results/.../transactions",
                     }
                 ],
-                "highlights": None
+                "highlights": None,
             }
         }
     )
 
 
 class CategoryMonthTransactionsApiResponse(BaseModel):
-    """Response for GET /api/v2/results/<result_id>/accounts/<account_id>/categories/<category_id>/months/<month_id>/transactions endpoint.
+    """Response for the category-month transactions drilldown endpoint.
+
+    Serves GET /api/v2/results/<result_id>/accounts/<account_id>/categories/
+    <category_id>/months/<month_id>/transactions.
 
     Returns individual transaction details for a specific category and month.
     Frontend should use month_timestamp to format the month display name.
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     result_id: str = Field(description="Processing result identifier")
     account_id: str = Field(description="Account identifier")
     account_name: str = Field(description="Account display name")
     account_formatted_id: str = Field(description="Formatted account ID for display")
     account_currency: str = Field(description="Account currency code")
-    category_id: str = Field(description="Category identifier (e.g., 'grocery'). Frontend should use /categories endpoint to get display name.")
+    category_id: str = Field(
+        description=(
+            "Category identifier (e.g., 'grocery'). Frontend should use /categories endpoint to get display name."
+        )
+    )
     month_id: str = Field(description="Month identifier (opaque ID for URL routing)")
     month_timestamp: int = Field(description="Unix timestamp for the month")
-    data: List[TransactionDetail] = Field(
-        description="Individual transaction details"
-    )
-    highlights: Optional[Dict[str, List[str]]] = Field(
-        default=None,
-        description="Statistical highlights for transactions, mapped by row_id to highlight types"
+    data: list[TransactionDetail] = Field(description="Individual transaction details")
+    highlights: dict[str, list[str]] | None = Field(
+        default=None, description="Statistical highlights for transactions, mapped by row_id to highlight types"
     )
 
     model_config = ConfigDict(
@@ -350,10 +370,10 @@ class CategoryMonthTransactionsApiResponse(BaseModel):
                         "notice": "Payment for groceries",
                         "row_id": "detail_1",
                         "category_id": "grocery",
-                        "month_id": "1672531200"
+                        "month_id": "1672531200",
                     }
                 ],
-                "highlights": None
+                "highlights": None,
             }
         }
     )
@@ -362,6 +382,7 @@ class CategoryMonthTransactionsApiResponse(BaseModel):
 # =============================================================================
 # Recalculate Statistics Endpoint Response
 # =============================================================================
+
 
 class RecalculateApiResponse(BaseModel):
     """Response for POST /api/v2/recalculate-statistics endpoint.
@@ -375,20 +396,19 @@ class RecalculateApiResponse(BaseModel):
         algorithms: List of algorithm names used (e.g., ['iqr', 'pareto'])
         direction: Analysis direction ('rows' or 'columns')
     """
-    status: str = Field(
-        default="success",
-        description="Operation status"
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
+    status: str = Field(default="success", description="Operation status")
+    result_id: str | None = Field(
+        default=None, description="Processing result identifier (None = all user transactions)"
     )
-    result_id: Optional[str] = Field(
-        default=None,
-        description="Processing result identifier (None = all user transactions)"
-    )
-    highlights: Dict[str, List[str]] = Field(
+    highlights: dict[str, list[str]] = Field(
         description="Updated statistical highlights mapped by cell ID to list of highlight types"
     )
-    algorithms: List[str] = Field(
-        description="List of algorithm names used (e.g., ['iqr', 'pareto'])"
-    )
+    algorithms: list[str] = Field(description="List of algorithm names used (e.g., ['iqr', 'pareto'])")
     direction: str = Field(
         description="Analysis direction: 'rows' for row-based analysis or 'columns' for column-based analysis"
     )
@@ -398,22 +418,18 @@ class RecalculateApiResponse(BaseModel):
             "example": {
                 "status": "success",
                 "result_id": "550e8400-e29b-41d4-a716-446655440000",
-                "highlights": {
-                    "row_abc123": ["outlier", "pareto"],
-                    "row_def456": ["outlier"]
-                },
+                "highlights": {"row_abc123": ["outlier", "pareto"], "row_def456": ["outlier"]},
                 "algorithms": ["iqr", "pareto"],
-                "direction": "columns"
+                "direction": "columns",
             }
         }
     )
 
 
-
-
 # =============================================================================
 # Transaction / Correction Entity Responses
 # =============================================================================
+
 
 class TransactionApi(BaseModel):
     """API representation of a persisted Transaction entity.
@@ -442,32 +458,37 @@ class TransactionApi(BaseModel):
         created_at: Creation timestamp.
         updated_at: Last update timestamp.
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     model_config = ConfigDict(from_attributes=True)
 
-    id: Optional[int] = None
-    user_id: Optional[int] = None
-    result_id: Optional[str] = None
-    date: Optional[datetime] = None
-    transaction_type: Optional[str] = None
-    original_partner: Optional[str] = None
-    amount: Optional[float] = None
-    currency: Optional[str] = None
-    account: Optional[str] = None
-    deduplication_hash: Optional[str] = None
-    category_id: Optional[str] = None
-    partner: Optional[str] = None
-    notice: Optional[str] = None
-    original_category_id: Optional[str] = None
-    original_notice: Optional[str] = None
-    confidence: Optional[float] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    id: int | None = None
+    user_id: int | None = None
+    result_id: str | None = None
+    date: datetime | None = None
+    transaction_type: str | None = None
+    original_partner: str | None = None
+    amount: float | None = None
+    currency: str | None = None
+    account: str | None = None
+    deduplication_hash: str | None = None
+    category_id: str | None = None
+    partner: str | None = None
+    notice: str | None = None
+    original_category_id: str | None = None
+    original_notice: str | None = None
+    confidence: float | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
-    @field_validator('account', mode='before')
+    @field_validator("account", mode="before")
     @classmethod
-    def _account_fallback(cls, value: Optional[str]) -> Optional[str]:
+    def _account_fallback(cls, value: str | None) -> str | None:
         """Default a missing account to 'unknown'."""
-        return value if value else 'unknown'
+        return value if value else "unknown"
 
 
 class CorrectionApi(BaseModel):
@@ -482,13 +503,18 @@ class CorrectionApi(BaseModel):
         created_at: Creation timestamp.
         updated_at: Last update timestamp.
     """
+
+    if TYPE_CHECKING:
+        __pydantic_extra__: dict[str, object] | None = None
+        __pydantic_private__: dict[str, object] | None = None
+
     model_config = ConfigDict(from_attributes=True)
 
-    id: Optional[int] = None
-    user_id: Optional[int] = None
-    original_partner: Optional[str] = None
-    corrected_partner: Optional[str] = None
+    id: int | None = None
+    user_id: int | None = None
+    original_partner: str | None = None
+    corrected_partner: str | None = None
     # Rules tolerate non-string category values; sharing rejects them
-    corrected_category_id: Optional[Any] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    corrected_category_id: object | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

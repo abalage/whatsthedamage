@@ -4,11 +4,13 @@ Provides the shared base class for all SQLAlchemy repository
 implementations.
 """
 
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, Generic, TypeVar
+from typing import Generic, TypeVar
+
 from sqlalchemy.orm import Session as SqlAlchemySession
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class SqlAlchemyBaseRepository(Generic[T]):
@@ -18,7 +20,7 @@ class SqlAlchemyBaseRepository(Generic[T]):
     Concrete repositories should inherit from this class.
     """
 
-    def __init__(self, session_factory: Any) -> None:
+    def __init__(self, session_factory: Callable[[], SqlAlchemySession]) -> None:
         """Initialize repository with session factory.
 
         Args:
@@ -39,7 +41,7 @@ class SqlAlchemyBaseRepository(Generic[T]):
         return session
 
     @contextmanager
-    def _read(self) -> Any:
+    def _read(self) -> Iterator[SqlAlchemySession]:
         """Provide a session for read-only work, closing it after.
 
         Yields:
@@ -52,7 +54,7 @@ class SqlAlchemyBaseRepository(Generic[T]):
             session.close()
 
     @contextmanager
-    def _write(self) -> Any:
+    def _write(self) -> Iterator[SqlAlchemySession]:
         """Provide a session for atomic write work.
 
         Commits on success; rolls back and re-raises on failure;

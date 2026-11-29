@@ -3,26 +3,28 @@
 This module provides a centralized container for creating service instances
 with proper dependency injection that works for both CLI and Web contexts.
 """
-from typing import Type, TypeVar, Dict, Any, Optional, cast
+
+from typing import TypeVar, cast
+
 from flask import Flask
-from whatsthedamage.services.configuration_service import ConfigurationService
-from whatsthedamage.services.processing_service import ProcessingService
-from whatsthedamage.services.response_formatting_service import ResponseFormattingService
-from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
-from whatsthedamage.services.file_upload_service import FileUploadService
-from whatsthedamage.services.session_service import SessionService
-from whatsthedamage.services.id_mapping_service import IdMappingService
-from whatsthedamage.services.cache_service import CacheService
-from whatsthedamage.services.drilldown_response_service import DrilldownResponseService
-from whatsthedamage.services.ml_service import MLService
-from whatsthedamage.services.text_correction_service import TextCorrectionService
-from whatsthedamage.services.smote_service import SmoteService
-from whatsthedamage.services.csv_profile_service import CsvProfileService
-from whatsthedamage.services.deduplication_service import DeduplicationService
-from whatsthedamage.config.config import AppConfig
 from flask_caching import Cache
 
-T = TypeVar('T')
+from whatsthedamage.config.config import AppConfig
+from whatsthedamage.services.cache_service import CacheService
+from whatsthedamage.services.configuration_service import ConfigurationService
+from whatsthedamage.services.csv_profile_service import CsvProfileService
+from whatsthedamage.services.drilldown_response_service import DrilldownResponseService
+from whatsthedamage.services.file_upload_service import FileUploadService
+from whatsthedamage.services.id_mapping_service import IdMappingService
+from whatsthedamage.services.ml_service import MLService
+from whatsthedamage.services.processing_service import ProcessingService
+from whatsthedamage.services.response_formatting_service import ResponseFormattingService
+from whatsthedamage.services.session_service import SessionService
+from whatsthedamage.services.smote_service import SmoteService
+from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
+from whatsthedamage.services.text_correction_service import TextCorrectionService
+
+T = TypeVar("T")
 
 
 class ServiceContainer:
@@ -33,17 +35,17 @@ class ServiceContainer:
     and Web contexts.
     """
 
-    def __init__(self, flask_app: Optional[Flask] = None):
+    def __init__(self, flask_app: Flask | None = None):
         """Initialize service container.
 
         Args:
             flask_app: Optional Flask app instance for web context
         """
         self._flask_app = flask_app
-        self._services: Dict[Type[Any], Any] = {}
-        self._config_cache: Optional[AppConfig] = None
+        self._services: dict[type[object], object] = {}
+        self._config_cache: AppConfig | None = None
 
-    def get_service(self, service_class: Type[T]) -> T:
+    def get_service(self, service_class: type[T]) -> T:
         """Get a service instance, creating it if necessary.
 
         Args:
@@ -56,7 +58,7 @@ class ServiceContainer:
             self._services[service_class] = self._create_service(service_class)
         return cast(T, self._services[service_class])
 
-    def _create_service(self, service_class: Type[T]) -> T:
+    def _create_service(self, service_class: type[T]) -> T:
         """Create a service instance with proper dependency injection.
 
         Args:
@@ -73,12 +75,14 @@ class ServiceContainer:
             ConfigurationService: lambda: ConfigurationService(),
             CsvProfileService: lambda: CsvProfileService(),
             StatisticalAnalysisService: lambda: StatisticalAnalysisService(
-                enabled_algorithms=self.get_service(ConfigurationService).get_default_config().enabled_statistical_algorithms
+                enabled_algorithms=self.get_service(ConfigurationService)
+                .get_default_config()
+                .enabled_statistical_algorithms
             ),
             ProcessingService: lambda: ProcessingService(
                 configuration_service=self.get_service(ConfigurationService),
                 statistical_analysis_service=self.get_service(StatisticalAnalysisService),
-                csv_profile_service=self.get_service(CsvProfileService)
+                csv_profile_service=self.get_service(CsvProfileService),
             ),
             ResponseFormattingService: lambda: ResponseFormattingService(
                 statistical_analysis_service=self.get_service(StatisticalAnalysisService)
@@ -87,9 +91,7 @@ class ServiceContainer:
             SessionService: lambda: SessionService(),
             MLService: lambda: MLService(),
             TextCorrectionService: lambda: TextCorrectionService(),
-            SmoteService: lambda: SmoteService(
-                self.get_service(ConfigurationService).get_default_config().ml_config
-            ),
+            SmoteService: lambda: SmoteService(self.get_service(ConfigurationService).get_default_config().ml_config),
         }
 
         # Web-only services that require Flask app context
@@ -112,7 +114,8 @@ class ServiceContainer:
         if self._flask_app is None:
             raise ValueError("CacheService requires Flask app in web context")
         from whatsthedamage.services.cache_service import FlaskCacheAdapter
-        cache = Cache(self._flask_app, config={'CACHE_TYPE': 'SimpleCache'})
+
+        cache = Cache(self._flask_app, config={"CACHE_TYPE": "SimpleCache"})
         adapter = FlaskCacheAdapter(cache)
 
         # Get cache_ttl from configuration
@@ -133,12 +136,12 @@ class ServiceContainer:
         # Try to get processing_result_repository from Flask app if available
         processing_result_repository = None
         if self._flask_app:
-            processing_result_repository = self._flask_app.extensions.get('processing_result_repository')
+            processing_result_repository = self._flask_app.extensions.get("processing_result_repository")
 
         return DrilldownResponseService(
             id_mapping_service=self.get_service(IdMappingService),
             cache_service=self.get_service(CacheService),
-            processing_result_repository=processing_result_repository
+            processing_result_repository=processing_result_repository,
         )
 
     # Convenience properties for common services
@@ -208,7 +211,7 @@ class ServiceContainer:
         return self.get_service(SmoteService)
 
 
-def create_service_container(flask_app: Optional[Flask] = None) -> ServiceContainer:
+def create_service_container(flask_app: Flask | None = None) -> ServiceContainer:
     """Create a new service container.
 
     Args:

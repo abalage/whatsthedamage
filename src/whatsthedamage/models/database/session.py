@@ -4,15 +4,12 @@ SQLAlchemy ORM model for storing user session tokens with security
 hashing. Only SHA-256 hashes of tokens are stored, never raw tokens.
 """
 
-from datetime import datetime, timedelta, UTC
-from typing import TYPE_CHECKING
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship
 
 from whatsthedamage.models.database.base import Base
-
-if TYPE_CHECKING:
-    from whatsthedamage.models.database.user import User
 
 
 class Session(Base):
@@ -35,10 +32,10 @@ class Session(Base):
         user: Many-to-one relationship with User model.
     """
 
-    __tablename__ = 'sessions'
+    __tablename__ = "sessions"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     token_hash = Column(String(64), nullable=False)
     csrf_token_hash = Column(String(64), nullable=True)
     expires_at = Column(DateTime, nullable=False)
@@ -48,21 +45,18 @@ class Session(Base):
     is_revoked = Column(Boolean, nullable=False, default=False)
 
     # Relationship to user (many-to-one)
-    user = relationship('User', back_populates='sessions')
+    user = relationship("User", back_populates="sessions")
 
     # Indexes for performance
     __table_args__ = (
-        Index('ix_sessions_token_hash', 'token_hash'),
-        Index('ix_sessions_user_id', 'user_id'),
-        Index('ix_sessions_expires_at', 'expires_at'),
+        Index("ix_sessions_token_hash", "token_hash"),
+        Index("ix_sessions_user_id", "user_id"),
+        Index("ix_sessions_expires_at", "expires_at"),
     )
 
     def __repr__(self) -> str:
         """Return string representation of Session."""
-        return (
-            f"<Session(id={self.id}, user_id={self.user_id}, "
-            f"expires={self.expires_at}, revoked={self.is_revoked})>"
-        )
+        return f"<Session(id={self.id}, user_id={self.user_id}, expires={self.expires_at}, revoked={self.is_revoked})>"
 
     @classmethod
     def generate_expiry(cls, remember_me: bool = False, session_timeout: int = 3600) -> datetime:

@@ -116,15 +116,15 @@ The backend endpoints module follows the **Controller** pattern in MVC architect
 The backend uses **Dependency Injection** via factory functions to access services:
 
 ```python
-_get_processing_service()        # ProcessingService - handles CSV processing
-_get_cache_service()             # CacheService - manages cached results
-_get_statistical_service()       # StatisticalService - computes IQR/Pareto highlights
-_get_drilldown_response_service() # DrilldownResponseService - formats drilldown data
-_get_response_formatting_service()   # ResponseFormattingService - builds API responses
-_get_file_upload_service()       # FileUploadService - validates and saves uploaded files
-_get_id_mapping_service()        # IdMappingService - maps internal IDs to display names
-_get_session_service()           # SessionService - manages user session data
-_get_configuration_service()    # ConfigurationService - loads and manages app configuration
+_get_processing_service()  # ProcessingService - handles CSV processing
+_get_cache_service()  # CacheService - manages cached results
+_get_statistical_service()  # StatisticalService - computes IQR/Pareto highlights
+_get_drilldown_response_service()  # DrilldownResponseService - formats drilldown data
+_get_response_formatting_service()  # ResponseFormattingService - builds API responses
+_get_file_upload_service()  # FileUploadService - validates and saves uploaded files
+_get_id_mapping_service()  # IdMappingService - maps internal IDs to display names
+_get_session_service()  # SessionService - manages user session data
+_get_configuration_service()  # ConfigurationService - loads and manages app configuration
 ```
 
 **Benefits**:
@@ -549,14 +549,15 @@ For consistency across new API endpoints, use the **standard response envelope**
 ```python
 from whatsthedamage.models.api_responses import ApiEnvelope
 
-@v2_bp.route('/new-endpoint', methods=['GET'])
+
+@v2_bp.route("/new-endpoint", methods=["GET"])
 def new_endpoint():
     payload = SomeDataModel(...)
     return ApiEnvelope[SomeDataModel](
-        status='success',
+        status="success",
         data=payload,
-        meta={'request_id': 'req_123', 'version': 'v2'},
-        links={'self': '/api/v2/new-endpoint'}
+        meta={"request_id": "req_123", "version": "v2"},
+        links={"self": "/api/v2/new-endpoint"},
     )
 ```
 

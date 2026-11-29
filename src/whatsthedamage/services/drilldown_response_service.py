@@ -11,20 +11,39 @@ Architecture Patterns:
 - Single Responsibility: Each method handles one specific drilldown type
 - DRY: Common highlight aggregation logic centralized
 """
-from typing import Any, Callable, Dict, List, Optional, Tuple, cast
-from whatsthedamage.models.domain.dt_models import ProcessingResponse, AggregatedRow, TransactionDetail
-from whatsthedamage.models.domain.account import Account
-from whatsthedamage.models.common.display_fields import DisplayRawField, DateField
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, TypedDict, cast
+
 from whatsthedamage.models.api.responses import (
-    CategoryMonthsApiResponse,
-    MonthCategoriesApiResponse,
-    CategoryMonthTransactionsApiResponse,
-    MonthData,
     CategoryData,
+    CategoryMonthsApiResponse,
+    CategoryMonthTransactionsApiResponse,
+    MonthCategoriesApiResponse,
+    MonthData,
 )
+from whatsthedamage.models.common.display_fields import DateField, DisplayRawField
+from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.dt_models import AggregatedRow, ProcessingResponse, TransactionDetail
 from whatsthedamage.services.cache_service import CacheService
 from whatsthedamage.services.id_mapping_service import IdMappingService
 from whatsthedamage.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from whatsthedamage.models.repositories.processing_result_repository import (
+        SqlAlchemyProcessingResultRepository,
+    )
+
+
+class _AccountData(TypedDict):
+    """Validated account payload used across the drilldown builders."""
+
+    id: str
+    name: str
+    formatted_id: str
+    currency: str
+    data: list[AggregatedRow]
+
 
 logger = get_logger(__name__)
 
@@ -45,7 +64,7 @@ class DrilldownResponseService:
         self,
         id_mapping_service: IdMappingService,
         cache_service: CacheService,
-        processing_result_repository: Optional[Any] = None,
+        processing_result_repository: "SqlAlchemyProcessingResultRepository | None" = None,
     ):
         """Initialize the drilldown response service.
 
@@ -63,7 +82,7 @@ class DrilldownResponseService:
         result_id: str,
         account_id: str,
         category_id: str,
-        user_id: Optional[int] = None,
+        user_id: int | None = None,
     ) -> CategoryMonthsApiResponse:
         """Build response for category months drilldown endpoint.
 
@@ -92,20 +111,20 @@ class DrilldownResponseService:
             original_category = category_id
 
         # Filter rows by category_id and group by month
-        category_rows = self._filter_rows(account_data['data'], 'category_id', original_category)
+        category_rows = self._filter_rows(account_data["data"], "category_id", original_category)
         month_groups = self._group_rows(category_rows, lambda r: self._extract_month_key(r.date))
 
         if not month_groups:
-            raise ValueError('Category not found or has no data')
+            raise ValueError("Category not found or has no data")
 
         # Ensure we use mapped category ID for URLs
         mapped_category_id = self._id_mapping_service.get_category_id(result_id, original_category) or category_id
 
         # Build response data - convert to MonthData DTOs
-        months_list: List[MonthData] = []
+        months_list: list[MonthData] = []
         for month_ts, rows in month_groups.items():
             first_row = rows[0]
-            row_id = getattr(first_row, 'row_id', '')
+            row_id = getattr(first_row, "row_id", "")
 
             # Build total dict
             total_dict = self._build_item_total(first_row, rows)
@@ -113,19 +132,21 @@ class DrilldownResponseService:
             # Build cell_url (drilldown to transactions for this month)
             # Use mapped category ID for security
             cell_url = self._build_frontend_url(
-                'category_month_transactions',
+                "category_month_transactions",
                 result_id=result_id,
                 account_id=account_id,
                 category_id=mapped_category_id,
-                month_id=month_ts
+                month_id=month_ts,
             )
 
-            months_list.append(MonthData(
-                month_timestamp=int(month_ts) if month_ts else 0,
-                total=total_dict,
-                row_id=row_id,
-                cell_url=cell_url
-            ))
+            months_list.append(
+                MonthData(
+                    month_timestamp=int(month_ts) if month_ts else 0,
+                    total=total_dict,
+                    row_id=row_id,
+                    cell_url=cell_url,
+                )
+            )
 
         # Aggregate highlights for drilldown rows
         highlights = self._aggregate_highlights_for_drilldown(
@@ -135,12 +156,12 @@ class DrilldownResponseService:
         return CategoryMonthsApiResponse(
             result_id=result_id,
             account_id=account_id,
-            account_name=account_data['name'],
-            account_formatted_id=account_data.get('formatted_id', ''),
-            account_currency=account_data.get('currency', ''),
+            account_name=account_data["name"],
+            account_formatted_id=account_data.get("formatted_id", ""),
+            account_currency=account_data.get("currency", ""),
             category_id=original_category,
             data=months_list,
-            highlights=highlights
+            highlights=highlights,
         )
 
     def get_month_categories_response(
@@ -148,7 +169,7 @@ class DrilldownResponseService:
         result_id: str,
         account_id: str,
         month_id: str,
-        user_id: Optional[int] = None,
+        user_id: int | None = None,
     ) -> MonthCategoriesApiResponse:
         """Build response for month categories drilldown endpoint.
 
@@ -177,17 +198,17 @@ class DrilldownResponseService:
             original_month_ts = month_id
 
         # Filter rows by month and group by category
-        month_rows = self._filter_rows(account_data['data'], 'date', original_month_ts, self._extract_month_key)
-        category_groups = self._group_rows(month_rows, lambda r: getattr(r, 'category_id', 'uncategorized'))
+        month_rows = self._filter_rows(account_data["data"], "date", original_month_ts, self._extract_month_key)
+        category_groups = self._group_rows(month_rows, lambda r: getattr(r, "category_id", "uncategorized"))
 
         if not category_groups:
-            raise ValueError('Month not found or has no data')
+            raise ValueError("Month not found or has no data")
 
         # Build response data - convert to CategoryData DTOs
-        categories_list: List[CategoryData] = []
+        categories_list: list[CategoryData] = []
         for category, rows in category_groups.items():
             first_row = rows[0]
-            row_id = getattr(first_row, 'row_id', '')
+            row_id = getattr(first_row, "row_id", "")
 
             # Build total dict
             total_dict = self._build_item_total(first_row, rows)
@@ -196,19 +217,16 @@ class DrilldownResponseService:
             # Use mapped category ID for security
             mapped_category_id = self._id_mapping_service.get_category_id(result_id, category) or category
             category_url = self._build_frontend_url(
-                'category_month_transactions',
+                "category_month_transactions",
                 result_id=result_id,
                 account_id=account_id,
                 category_id=mapped_category_id,
-                month_id=original_month_ts
+                month_id=original_month_ts,
             )
 
-            categories_list.append(CategoryData(
-                category_id=category,
-                total=total_dict,
-                row_id=row_id,
-                category_url=category_url
-            ))
+            categories_list.append(
+                CategoryData(category_id=category, total=total_dict, row_id=row_id, category_url=category_url)
+            )
 
         # Aggregate highlights for drilldown rows
         highlights = self._aggregate_highlights_for_drilldown(
@@ -218,16 +236,16 @@ class DrilldownResponseService:
         return MonthCategoriesApiResponse(
             result_id=result_id,
             account_id=account_id,
-            account_name=account_data['name'],
-            account_formatted_id=account_data.get('formatted_id', ''),
-            account_currency=account_data.get('currency', ''),
+            account_name=account_data["name"],
+            account_formatted_id=account_data.get("formatted_id", ""),
+            account_currency=account_data.get("currency", ""),
             month_id=month_id,
             month_timestamp=int(original_month_ts) if original_month_ts else 0,
             data=categories_list,
-            highlights=highlights
+            highlights=highlights,
         )
 
-    def _get_cached_result(self, result_id: str, user_id: Optional[int] = None) -> ProcessingResponse:
+    def _get_cached_result(self, result_id: str, user_id: int | None = None) -> ProcessingResponse:
         """Get and validate database result.
 
         Args:
@@ -248,7 +266,9 @@ class DrilldownResponseService:
             processing_result = self._processing_result_repository.find_by_user_and_result_id(user_id, result_id)
             if processing_result:
                 # Deserialize dictionaries back to Pydantic models
-                data = {account_id: Account(**account_data) for account_id, account_data in processing_result.data.items()}
+                data = {
+                    account_id: Account(**account_data) for account_id, account_data in processing_result.data.items()
+                }
                 metadata = ProcessingMetadata(**processing_result.processing_metadata)
                 statistical_metadata = StatisticalMetadata(**processing_result.statistical_metadata)
 
@@ -256,17 +276,12 @@ class DrilldownResponseService:
                     result_id=processing_result.id,
                     data=data,
                     metadata=metadata,
-                    statistical_metadata=statistical_metadata
+                    statistical_metadata=statistical_metadata,
                 )
 
-        raise ValueError('Results not found')
+        raise ValueError("Results not found")
 
-    def _get_account_data(
-        self,
-        cached_result: ProcessingResponse,
-        account_id: str,
-        result_id: str
-    ) -> Dict[str, Any]:
+    def _get_account_data(self, cached_result: ProcessingResponse, account_id: str, result_id: str) -> _AccountData:
         """Get and validate account data with secure ID resolution.
 
         Args:
@@ -282,7 +297,7 @@ class DrilldownResponseService:
         """
         account_data = self._find_account_data(cached_result, account_id, result_id)
         if not account_data:
-            raise ValueError('Account not found in results')
+            raise ValueError("Account not found in results")
         return account_data
 
     def _find_account_data(
@@ -290,7 +305,7 @@ class DrilldownResponseService:
         cached_result: ProcessingResponse,
         account_id: str,
         result_id: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> "_AccountData | None":
         """Find account data in cached result by account ID.
 
         Attempts direct match first, then tries to resolve secure mapped ID
@@ -304,7 +319,7 @@ class DrilldownResponseService:
         Returns:
             Dictionary with 'id', 'name', 'formatted_id', 'currency', and 'data' keys, or None if not found
         """
-        if not cached_result or not hasattr(cached_result, 'data'):
+        if not cached_result or not hasattr(cached_result, "data"):
             return None
 
         account_ids_to_try = [account_id]
@@ -314,25 +329,23 @@ class DrilldownResponseService:
             original_account = self._id_mapping_service.get_account_number(result_id, account_id)
             if original_account and original_account != account_id:
                 account_ids_to_try.append(original_account)
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001 - best-effort ID resolution, fall back to the given account_id
+            logger.debug(f"Failed to resolve account number for result_id={result_id}, account_id={account_id}: {e}")
 
         for acc_id in account_ids_to_try:
             for existing_id, account_data in cached_result.data.items():
                 if acc_id == existing_id:
                     return {
-                        'id': existing_id,
-                        'name': getattr(account_data, 'name', None) or f'Account {existing_id}',
-                        'formatted_id': getattr(account_data, 'formatted_id', None) or '',
-                        'currency': getattr(account_data, 'currency', None) or '',
-                        'data': getattr(account_data, 'data', [])
+                        "id": existing_id,
+                        "name": getattr(account_data, "name", None) or f"Account {existing_id}",
+                        "formatted_id": getattr(account_data, "formatted_id", None) or "",
+                        "currency": getattr(account_data, "currency", None) or "",
+                        "data": getattr(account_data, "data", []),
                     }
 
         return None
 
-
-
-    def _extract_month_key(self, date_obj: Any) -> str:
+    def _extract_month_key(self, date_obj: object) -> str:
         """Extract month key from date object for grouping.
 
         Args:
@@ -342,22 +355,21 @@ class DrilldownResponseService:
             String representation of the month key
         """
         try:
-            if hasattr(date_obj, 'timestamp'):
-                return str(date_obj.timestamp)
-            elif hasattr(date_obj, 'display'):
-                return str(date_obj.display)
+            if hasattr(date_obj, "timestamp"):
+                # Duck-typed access on an object-typed value; direct attribute
+                # access would not type-check.
+                return str(getattr(date_obj, "timestamp"))  # noqa: B009
+            elif hasattr(date_obj, "display"):
+                return str(getattr(date_obj, "display"))  # noqa: B009
             else:
                 return str(date_obj)
-        except Exception:
+        except Exception as e:  # noqa: BLE001 - any failure yields an "unknown" grouping key
+            logger.debug(f"Failed to extract month key from {date_obj!r}: {e}")
             return "unknown"
 
     def _filter_rows(
-        self,
-        rows: List[AggregatedRow],
-        field: str,
-        value: str,
-        transform: Optional[Callable[[Any], str]] = None
-    ) -> List[AggregatedRow]:
+        self, rows: list[AggregatedRow], field: str, value: str, transform: Callable[[object], str] | None = None
+    ) -> list[AggregatedRow]:
         """Filter rows by field value with optional transformation.
 
         Args:
@@ -379,10 +391,8 @@ class DrilldownResponseService:
         return result
 
     def _group_rows(
-        self,
-        rows: List[AggregatedRow],
-        key_func: Callable[[AggregatedRow], str]
-    ) -> Dict[str, List[AggregatedRow]]:
+        self, rows: list[AggregatedRow], key_func: Callable[[AggregatedRow], str]
+    ) -> dict[str, list[AggregatedRow]]:
         """Group rows by key function.
 
         Args:
@@ -392,7 +402,7 @@ class DrilldownResponseService:
         Returns:
             Dictionary mapping keys to lists of rows
         """
-        groups: Dict[str, List[AggregatedRow]] = {}
+        groups: dict[str, list[AggregatedRow]] = {}
         for row in rows:
             key = key_func(row)
             if key not in groups:
@@ -402,11 +412,11 @@ class DrilldownResponseService:
 
     def _get_display_name(
         self,
-        rows: List[AggregatedRow],
+        rows: list[AggregatedRow],
         value: str,
         match_field: str,
         display_field: str,
-        fallback_formatter: Callable[[str], str]
+        fallback_formatter: Callable[[str], str],
     ) -> str:
         """Get display name for an entity by searching rows.
 
@@ -428,9 +438,7 @@ class DrilldownResponseService:
                 break
         return fallback_formatter(value)
 
-
-
-    def _get_nested_attr(self, obj: Any, attr_path: str, fallback: Any) -> Any:
+    def _get_nested_attr(self, obj: object, attr_path: str, fallback: object) -> object:
         """Get nested attribute from object using dot-separated path.
 
         Args:
@@ -444,7 +452,7 @@ class DrilldownResponseService:
         if not obj or not attr_path:
             return fallback
         value = obj
-        for part in attr_path.split('.'):
+        for part in attr_path.split("."):
             if value is None:
                 return fallback
             value = getattr(value, part, None)
@@ -452,7 +460,7 @@ class DrilldownResponseService:
                 return fallback
         return value
 
-    def _build_item_total(self, first_row: AggregatedRow, rows: List[AggregatedRow]) -> DisplayRawField:
+    def _build_item_total(self, first_row: AggregatedRow, rows: list[AggregatedRow]) -> DisplayRawField:
         """Build total DisplayRawField for an item, aggregating if multiple rows.
 
         Args:
@@ -463,14 +471,10 @@ class DrilldownResponseService:
             DisplayRawField with formatted display and raw value
         """
         if len(rows) > 1:
-            total_raw = sum(getattr(row.total, 'raw', 0.0) for row in rows)
-            return DisplayRawField(
-                display=f"${total_raw:.2f}",
-                raw=total_raw
-            )
+            total_raw = sum(getattr(row.total, "raw", 0.0) for row in rows)
+            return DisplayRawField(display=f"${total_raw:.2f}", raw=total_raw)
         return DisplayRawField(
-            display=getattr(first_row.total, 'display', str(first_row.total)),
-            raw=getattr(first_row.total, 'raw', 0.0)
+            display=getattr(first_row.total, "display", str(first_row.total)), raw=getattr(first_row.total, "raw", 0.0)
         )
 
     def _build_drilldown_item_url(
@@ -483,7 +487,7 @@ class DrilldownResponseService:
         primary_field: str,
         key: str,
         row_id: str,
-        use_row_id_as_month: bool
+        use_row_id_as_month: bool,
     ) -> str:
         """Build drilldown URL for an item.
 
@@ -501,21 +505,19 @@ class DrilldownResponseService:
         Returns:
             Formatted frontend URL
         """
-        if primary_field == 'month':
+        if primary_field == "month":
             month_id = row_id if use_row_id_as_month else key
             return self._build_frontend_url(
-                endpoint, result_id=result_id, account_id=account_id,
-                category_id=fixed_category_id, month_id=month_id
+                endpoint, result_id=result_id, account_id=account_id, category_id=fixed_category_id, month_id=month_id
             )
         # category
         return self._build_frontend_url(
-            endpoint, result_id=result_id, account_id=account_id,
-            category_id=key, month_id=fixed_month_id
+            endpoint, result_id=result_id, account_id=account_id, category_id=key, month_id=fixed_month_id
         )
 
     def _build_grouped_list(
         self,
-        groups: Dict[str, List[AggregatedRow]],
+        groups: dict[str, list[AggregatedRow]],
         result_id: str,
         account_id: str,
         fixed_category_id: str,
@@ -523,10 +525,10 @@ class DrilldownResponseService:
         endpoint: str,
         primary_field: str,
         display_attr: str,
-        timestamp_attr: Optional[str] = None,
-        url_field: str = 'cell_url',
+        timestamp_attr: str | None = None,
+        url_field: str = "cell_url",
         use_row_id_as_month: bool = False,
-    ) -> List[Dict[str, Any]]:
+    ) -> "list[dict[str, object]]":
         """Generic builder for grouped drilldown lists.
 
         Builds a list of dictionaries from grouped rows, with aggregated totals
@@ -550,33 +552,38 @@ class DrilldownResponseService:
         """
         items_list = []
 
-        for key in sorted(groups.keys(), key=lambda x: x or ''):
+        for key in sorted(groups.keys(), key=lambda x: x or ""):
             rows = groups[key]
             first_row = rows[0]
-            row_id = getattr(first_row, 'row_id', '')
+            row_id = getattr(first_row, "row_id", "")
 
-            item_data: Dict[str, Any] = {
+            item_data: dict[str, object] = {
                 primary_field: self._get_nested_attr(first_row, display_attr, str(key)),
-                'total': self._build_item_total(first_row, rows),
-                'row_id': row_id,
-                'details': [self._format_detail(d) for d in getattr(first_row, 'details', [])],
+                "total": self._build_item_total(first_row, rows),
+                "row_id": row_id,
+                "details": [self._format_detail(d) for d in getattr(first_row, "details", [])],
             }
 
             if timestamp_attr:
-                item_data[f'{primary_field}_timestamp'] = self._get_nested_attr(
-                    first_row, timestamp_attr, key
-                )
+                item_data[f"{primary_field}_timestamp"] = self._get_nested_attr(first_row, timestamp_attr, key)
 
             item_data[url_field] = self._build_drilldown_item_url(
-                endpoint, result_id, account_id, fixed_category_id, fixed_month_id,
-                primary_field, key, row_id, use_row_id_as_month
+                endpoint,
+                result_id,
+                account_id,
+                fixed_category_id,
+                fixed_month_id,
+                primary_field,
+                key,
+                row_id,
+                use_row_id_as_month,
             )
 
             items_list.append(item_data)
 
         return items_list
 
-    def _format_detail(self, detail: Any) -> Dict[str, Any]:
+    def _format_detail(self, detail: object) -> dict[str, object]:
         """Format a detail row for response.
 
         Args:
@@ -585,28 +592,23 @@ class DrilldownResponseService:
         Returns:
             Formatted detail dictionary
         """
-        if hasattr(detail, 'model_dump'):
-            return cast(Dict[str, Any], detail.model_dump())
+        if hasattr(detail, "model_dump"):
+            # Duck-typed access on an object-typed value; direct attribute
+            # access would not type-check.
+            model_dump = getattr(detail, "model_dump")  # noqa: B009
+            return cast("dict[str, object]", model_dump())
         if isinstance(detail, dict):
             return detail
         # For Pydantic models without model_dump or dataclass instances
         return {
-            'date': getattr(detail, 'date', {}),
-            'amount': getattr(detail, 'amount', {}),
-            'merchant': getattr(detail, 'merchant', ''),
-            'notice': getattr(detail, 'notice', None),
-            'row_id': getattr(detail, 'row_id', '')
+            "date": getattr(detail, "date", {}),
+            "amount": getattr(detail, "amount", {}),
+            "merchant": getattr(detail, "merchant", ""),
+            "notice": getattr(detail, "notice", None),
+            "row_id": getattr(detail, "row_id", ""),
         }
 
-
-
-
-
-    def _build_frontend_url(
-        self,
-        endpoint: str,
-        **values: Any
-    ) -> str:
+    def _build_frontend_url(self, endpoint: str, **values: object) -> str:
         """Generate URL for frontend Vue router routes.
 
         Args:
@@ -617,30 +619,23 @@ class DrilldownResponseService:
             Frontend route URL string
         """
         frontend_routes = {
-            'category_months': '/results/{result_id}/accounts/{account_id}/categories/{category_id}/months',
-            'month_categories': '/results/{result_id}/accounts/{account_id}/months/{month_id}/categories',
-            'category_month_transactions': '/results/{result_id}/accounts/{account_id}/categories/{category_id}/months/{month_id}/transactions'
+            "category_months": "/results/{result_id}/accounts/{account_id}/categories/{category_id}/months",
+            "month_categories": "/results/{result_id}/accounts/{account_id}/months/{month_id}/categories",
+            "category_month_transactions": (
+                "/results/{result_id}/accounts/{account_id}/categories/{category_id}/months/{month_id}/transactions"
+            ),
         }
 
         if endpoint in frontend_routes:
             return frontend_routes[endpoint].format(**values)
         return "#"
 
-    def _get_empty_url_response(self) -> Dict[str, Any]:
+    def _get_empty_url_response(self) -> dict[str, object]:
         """Return empty URL response structure."""
-        return {
-            'account_id': None,
-            'category_urls': {},
-            'month_urls': {},
-            'cell_urls': {}
-        }
+        return {"account_id": None, "category_urls": {}, "month_urls": {}, "cell_urls": {}}
 
     def _process_category_url(
-        self,
-        row: Any,
-        result_id: str,
-        account_id: str,
-        category_urls: Dict[str, Dict[str, str]]
+        self, row: AggregatedRow, result_id: str, account_id: str, category_urls: dict[str, dict[str, str]]
     ) -> None:
         """Process category URL for a row if not already processed.
 
@@ -650,27 +645,20 @@ class DrilldownResponseService:
             account_id: Secure account ID
             category_urls: Dictionary to store category URLs
         """
-        category = getattr(row, 'category_id', None)
+        category = getattr(row, "category_id", None)
         if category and category not in category_urls:
             category_id = self._id_mapping_service.get_category_id(result_id, category) or category
             category_str = cast(str, category)
             category_id_str = cast(str, category_id)
             category_urls[category_str] = {
-                'category_url': self._build_frontend_url(
-                    'category_months',
-                    result_id=result_id,
-                    account_id=account_id,
-                    category_id=category_id_str
+                "category_url": self._build_frontend_url(
+                    "category_months", result_id=result_id, account_id=account_id, category_id=category_id_str
                 ),
-                'category_id': category_id_str
+                "category_id": category_id_str,
             }
 
     def _process_month_url(
-        self,
-        row: Any,
-        result_id: str,
-        account_id: str,
-        month_urls: Dict[str, Dict[str, str]]
+        self, row: AggregatedRow, result_id: str, account_id: str, month_urls: dict[str, dict[str, str]]
     ) -> None:
         """Process month URL for a row if not already processed.
 
@@ -680,27 +668,20 @@ class DrilldownResponseService:
             account_id: Secure account ID
             month_urls: Dictionary to store month URLs
         """
-        date_obj = getattr(row, 'date', None)
-        if date_obj and hasattr(date_obj, 'timestamp') and date_obj.timestamp:
+        date_obj = getattr(row, "date", None)
+        if date_obj and hasattr(date_obj, "timestamp") and date_obj.timestamp:
             month_ts = str(date_obj.timestamp)
             if month_ts not in month_urls:
                 month_id = self._id_mapping_service.get_month_id(month_ts) or month_ts
                 month_urls[month_ts] = {
-                    'month_url': self._build_frontend_url(
-                        'month_categories',
-                        result_id=result_id,
-                        account_id=account_id,
-                        month_id=month_id
+                    "month_url": self._build_frontend_url(
+                        "month_categories", result_id=result_id, account_id=account_id, month_id=month_id
                     ),
-                    'month_id': month_id
+                    "month_id": month_id,
                 }
 
     def _process_cell_url(
-        self,
-        row: Any,
-        result_id: str,
-        account_id: str,
-        cell_urls: Dict[str, Dict[str, str]]
+        self, row: AggregatedRow, result_id: str, account_id: str, cell_urls: dict[str, dict[str, str]]
     ) -> None:
         """Process cell URL for a row.
 
@@ -710,31 +691,28 @@ class DrilldownResponseService:
             account_id: Secure account ID
             cell_urls: Dictionary to store cell URLs
         """
-        category = getattr(row, 'category_id', None)
-        date_obj = getattr(row, 'date', None)
-        row_id = getattr(row, 'row_id', None)
-        if category and date_obj and row_id and hasattr(date_obj, 'timestamp') and date_obj.timestamp:
+        category = getattr(row, "category_id", None)
+        date_obj = getattr(row, "date", None)
+        row_id = getattr(row, "row_id", None)
+        if category and date_obj and row_id and hasattr(date_obj, "timestamp") and date_obj.timestamp:
             category_id = self._id_mapping_service.get_category_id(result_id, category) or category
             month_id = self._id_mapping_service.get_month_id(str(date_obj.timestamp)) or str(date_obj.timestamp)
             row_id_str = cast(str, row_id)
             cell_urls[row_id_str] = {
-                'cell_url': self._build_frontend_url(
-                    'category_month_transactions',
+                "cell_url": self._build_frontend_url(
+                    "category_month_transactions",
                     result_id=result_id,
                     account_id=account_id,
                     category_id=category_id,
-                    month_id=month_id
+                    month_id=month_id,
                 ),
-                'category_id': category_id,
-                'month_id': month_id
+                "category_id": category_id,
+                "month_id": month_id,
             }
 
     def generate_drilldown_urls(
-        self,
-        result_id: str,
-        account_number: Optional[str],
-        dt_response: Optional[Account]
-    ) -> Dict[str, Any]:
+        self, result_id: str, account_number: str | None, dt_response: Account | None
+    ) -> dict[str, object]:
         """Generate all drill-down URLs for a result using ID mapping.
 
         Encapsulates the URL generation logic that involves business rules
@@ -755,9 +733,9 @@ class DrilldownResponseService:
         if not account_id:
             return self._get_empty_url_response()
 
-        category_urls: Dict[str, Dict[str, str]] = {}
-        month_urls: Dict[str, Dict[str, str]] = {}
-        cell_urls: Dict[str, Dict[str, str]] = {}
+        category_urls: dict[str, dict[str, str]] = {}
+        month_urls: dict[str, dict[str, str]] = {}
+        cell_urls: dict[str, dict[str, str]] = {}
 
         for row in dt_response.data:
             self._process_category_url(row, result_id, account_id, category_urls)
@@ -765,13 +743,13 @@ class DrilldownResponseService:
             self._process_cell_url(row, result_id, account_id, cell_urls)
 
         return {
-            'account_id': account_id,
-            'category_urls': category_urls,
-            'month_urls': month_urls,
-            'cell_urls': cell_urls
+            "account_id": account_id,
+            "category_urls": category_urls,
+            "month_urls": month_urls,
+            "cell_urls": cell_urls,
         }
 
-    def _get_highlights_lookup(self, cached_result: ProcessingResponse) -> Dict[str, List[str]]:
+    def _get_highlights_lookup(self, cached_result: ProcessingResponse) -> dict[str, list[str]]:
         """Build a lookup dictionary for highlights from cached result.
 
         Args:
@@ -780,14 +758,14 @@ class DrilldownResponseService:
         Returns:
             Dictionary mapping row_ids to list of highlight types, or empty dict if not available
         """
-        if not hasattr(cached_result, 'statistical_metadata'):
+        if not hasattr(cached_result, "statistical_metadata"):
             return {}
-        if not hasattr(cached_result.statistical_metadata, 'highlights'):
+        if not hasattr(cached_result.statistical_metadata, "highlights"):
             return {}
 
         # Merge highlight types for same row_id to match recalculate endpoint behavior
         # A row can have multiple CellHighlight entries (one per algorithm)
-        highlights_dict: Dict[str, List[str]] = {}
+        highlights_dict: dict[str, list[str]] = {}
         for cell_highlight in cached_result.statistical_metadata.highlights:
             if cell_highlight.row_id in highlights_dict:
                 highlights_dict[cell_highlight.row_id].extend(cell_highlight.highlight_types)
@@ -795,12 +773,7 @@ class DrilldownResponseService:
                 highlights_dict[cell_highlight.row_id] = cell_highlight.highlight_types.copy()
         return highlights_dict
 
-    def _row_passes_filters(
-        self,
-        row: AggregatedRow,
-        category_filter: Optional[str],
-        month_filter: Optional[str]
-    ) -> bool:
+    def _row_passes_filters(self, row: AggregatedRow, category_filter: str | None, month_filter: str | None) -> bool:
         """Check if a row passes the given category and month filters.
 
         Args:
@@ -811,21 +784,13 @@ class DrilldownResponseService:
         Returns:
             True if row has a row_id and passes all provided filters
         """
-        if not hasattr(row, 'row_id'):
+        if not hasattr(row, "row_id"):
             return False
-        if category_filter and hasattr(row, 'category_id'):
-            if str(row.category_id) != category_filter:
-                return False
-        if month_filter and hasattr(row, 'date'):
-            if self._extract_month_key(row.date) != month_filter:
-                return False
-        return True
+        if category_filter and hasattr(row, "category_id") and str(row.category_id) != category_filter:
+            return False
+        return not (month_filter and hasattr(row, "date") and self._extract_month_key(row.date) != month_filter)
 
-    def _aggregate_unique_highlights(
-        self,
-        row_ids: List[str],
-        highlights_lookup: Dict[str, List[str]]
-    ) -> List[str]:
+    def _aggregate_unique_highlights(self, row_ids: list[str], highlights_lookup: dict[str, list[str]]) -> list[str]:
         """Aggregate unique highlights from a list of row IDs.
 
         Args:
@@ -847,10 +812,10 @@ class DrilldownResponseService:
     def _aggregate_highlights_for_drilldown(
         self,
         cached_result: ProcessingResponse,
-        groups: Dict[str, List[AggregatedRow]],
-        category_filter: Optional[str] = None,
-        month_filter: Optional[str] = None,
-    ) -> Dict[str, List[str]]:
+        groups: dict[str, list[AggregatedRow]],
+        category_filter: str | None = None,
+        month_filter: str | None = None,
+    ) -> dict[str, list[str]]:
         """Aggregate highlights from parent processing result for drilldown rows.
 
         This is the key method for maintaining consistency with process_transactions.
@@ -867,35 +832,27 @@ class DrilldownResponseService:
         Returns:
             Dictionary mapping drilldown row_ids to aggregated highlight types
         """
-        aggregated_highlights: Dict[str, List[str]] = {}
+        aggregated_highlights: dict[str, list[str]] = {}
 
         highlights_lookup = self._get_highlights_lookup(cached_result)
         if not highlights_lookup:
             return aggregated_highlights
 
-        for group_key, rows in groups.items():
+        for rows in groups.values():
             # Collect row_ids that pass filters
             contributing_row_ids = [
-                row.row_id for row in rows
-                if self._row_passes_filters(row, category_filter, month_filter)
+                row.row_id for row in rows if self._row_passes_filters(row, category_filter, month_filter)
             ]
 
             # Aggregate unique highlights
-            unique_highlights = self._aggregate_unique_highlights(
-                contributing_row_ids, highlights_lookup
-            )
+            unique_highlights = self._aggregate_unique_highlights(contributing_row_ids, highlights_lookup)
 
-            if unique_highlights and rows and hasattr(rows[0], 'row_id'):
+            if unique_highlights and rows and hasattr(rows[0], "row_id"):
                 aggregated_highlights[rows[0].row_id] = unique_highlights
 
         return aggregated_highlights
 
-    def _resolve_category_and_month(
-        self,
-        result_id: str,
-        category_id: str,
-        month_id: str
-    ) -> Tuple[str, str]:
+    def _resolve_category_and_month(self, result_id: str, category_id: str, month_id: str) -> tuple[str, str]:
         """Resolve secure category and month IDs to original values with fallback.
 
         Args:
@@ -908,26 +865,21 @@ class DrilldownResponseService:
         """
         try:
             original_category = self._id_mapping_service.get_category_name(result_id, category_id)
-        except Exception:
+        except Exception:  # noqa: BLE001 - best-effort resolution, fall back to the secure ID
             logger.warning(f"Failed to resolve category name for result_id={result_id}, category_id={category_id}")
             original_category = category_id
         if original_category is None:
             original_category = category_id
         try:
             original_month_ts = self._id_mapping_service.get_month_timestamp(month_id)
-        except Exception:
+        except Exception:  # noqa: BLE001 - best-effort resolution, fall back to the secure ID
             logger.warning(f"Failed to resolve month timestamp for result_id={result_id}, month_id={month_id}")
             original_month_ts = month_id
         if original_month_ts is None:
             original_month_ts = month_id
         return original_category, original_month_ts
 
-    def _row_matches_filters(
-        self,
-        row: AggregatedRow,
-        category: str,
-        month_ts: str
-    ) -> bool:
+    def _row_matches_filters(self, row: AggregatedRow, category: str, month_ts: str) -> bool:
         """Check if a row matches the given category and month filters.
 
         Args:
@@ -938,11 +890,11 @@ class DrilldownResponseService:
         Returns:
             True if row matches both filters
         """
-        row_category = getattr(row, 'category_id', 'uncategorized')
-        row_month_key = self._extract_month_key(getattr(row, 'date', None))
+        row_category = getattr(row, "category_id", "uncategorized")
+        row_month_key = self._extract_month_key(getattr(row, "date", None))
         return row_category == category and row_month_key == month_ts
 
-    def _format_transaction_detail(self, detail: Any) -> Dict[str, Any]:
+    def _format_transaction_detail(self, detail: object) -> dict[str, object]:
         """Format a detail object into transaction data structure.
 
         Args:
@@ -953,34 +905,28 @@ class DrilldownResponseService:
         """
         detail_dict = self._format_detail(detail)
         # Extract date with both display and timestamp
-        date_obj = detail_dict.get('date', {})
+        date_obj = detail_dict.get("date", {})
         if isinstance(date_obj, dict):
-            date_formatted = {
-                'display': self._get_display_value(date_obj),
-                'timestamp': date_obj.get('timestamp', '')
-            }
+            date_formatted = {"display": self._get_display_value(date_obj), "timestamp": date_obj.get("timestamp", "")}
         else:
-            date_formatted = {'display': str(date_obj), 'timestamp': ''}
+            date_formatted = {"display": str(date_obj), "timestamp": ""}
 
         # Extract amount with both display and raw
-        amount_obj = detail_dict.get('amount', {})
+        amount_obj = detail_dict.get("amount", {})
         if isinstance(amount_obj, dict):
-            amount_formatted = {
-                'display': self._get_display_value(amount_obj),
-                'raw': amount_obj.get('raw', 0.0)
-            }
+            amount_formatted = {"display": self._get_display_value(amount_obj), "raw": amount_obj.get("raw", 0.0)}
         else:
-            amount_formatted = {'display': str(amount_obj), 'raw': amount_obj if amount_obj is not None else 0.0}
+            amount_formatted = {"display": str(amount_obj), "raw": amount_obj if amount_obj is not None else 0.0}
 
         return {
-            'date': date_formatted,
-            'amount': amount_formatted,
-            'merchant': detail_dict.get('merchant', ''),
-            'notice': detail_dict.get('notice', None),
-            'row_id': detail_dict.get('row_id', '')
+            "date": date_formatted,
+            "amount": amount_formatted,
+            "merchant": detail_dict.get("merchant", ""),
+            "notice": detail_dict.get("notice", None),
+            "row_id": detail_dict.get("row_id", ""),
         }
 
-    def _get_display_value(self, value: Any) -> str:
+    def _get_display_value(self, value: object) -> str:
         """Get display value from a value that might be a dict or other type.
 
         Args:
@@ -990,15 +936,12 @@ class DrilldownResponseService:
             Display string value
         """
         if isinstance(value, dict):
-            return str(value.get('display', ''))
+            return str(value.get("display", ""))
         return str(value)
 
     def _extract_transactions(
-        self,
-        rows: List[AggregatedRow],
-        category: str,
-        month_ts: str
-    ) -> List[Dict[str, Any]]:
+        self, rows: list[AggregatedRow], category: str, month_ts: str
+    ) -> list[dict[str, object]]:
         """Extract transaction data from rows matching category and month.
 
         Args:
@@ -1013,11 +956,11 @@ class DrilldownResponseService:
         for row in rows:
             if not self._row_matches_filters(row, category, month_ts):
                 continue
-            for detail in getattr(row, 'details', []):
+            for detail in getattr(row, "details", []):
                 transactions.append(self._format_transaction_detail(detail))
         return transactions
 
-    def _extract_highlights_dict(self, cached_result: ProcessingResponse) -> Optional[Dict[str, List[str]]]:
+    def _extract_highlights_dict(self, cached_result: ProcessingResponse) -> dict[str, list[str]] | None:
         """Extract highlights dictionary from cached result.
 
         Args:
@@ -1026,9 +969,9 @@ class DrilldownResponseService:
         Returns:
             Dictionary mapping row_ids to highlight types, or None if not available
         """
-        if not hasattr(cached_result, 'statistical_metadata'):
+        if not hasattr(cached_result, "statistical_metadata"):
             return None
-        if not hasattr(cached_result.statistical_metadata, 'highlights'):
+        if not hasattr(cached_result.statistical_metadata, "highlights"):
             return None
         return {
             cell_highlight.row_id: cell_highlight.highlight_types
@@ -1041,7 +984,7 @@ class DrilldownResponseService:
         account_id: str,
         category_id: str,
         month_id: str,
-        user_id: Optional[int] = None,
+        user_id: int | None = None,
     ) -> CategoryMonthTransactionsApiResponse:
         """Build response for category month transactions drilldown endpoint.
 
@@ -1056,7 +999,8 @@ class DrilldownResponseService:
             user_id: Optional user ID for database lookup
 
         Returns:
-            CategoryMonthTransactionsApiResponse: Typed response for /results/<id>/accounts/<acct>/categories/<cat>/months/<month>/transactions
+            CategoryMonthTransactionsApiResponse: Typed response for
+                /results/<id>/accounts/<acct>/categories/<cat>/months/<month>/transactions
 
         Raises:
             ValueError: If result, account, category, or month not found or no transactions
@@ -1064,64 +1008,64 @@ class DrilldownResponseService:
         cached_result = self._get_cached_result(result_id, user_id)
         account_data = self._get_account_data(cached_result, account_id, result_id)
 
-        original_category, original_month_ts = self._resolve_category_and_month(
-            result_id, category_id, month_id
-        )
+        original_category, original_month_ts = self._resolve_category_and_month(result_id, category_id, month_id)
 
         if original_category is None or original_month_ts is None:
-            raise ValueError('Category or month not found')
+            raise ValueError("Category or month not found")
 
         # Extract transactions and convert to TransactionDetail DTOs
-        transactions_dicts = self._extract_transactions(
-            account_data['data'], original_category, original_month_ts
-        )
+        transactions_dicts = self._extract_transactions(account_data["data"], original_category, original_month_ts)
 
         if not transactions_dicts:
-            raise ValueError('No transactions found for the specified category and month')
+            raise ValueError("No transactions found for the specified category and month")
 
-        transactions: List[TransactionDetail] = []
+        transactions: list[TransactionDetail] = []
         for tx_dict in transactions_dicts:
             # _format_transaction_detail returns a dict with date, amount, merchant, row_id
-            # We need to convert it to TransactionDetail format with proper types
-            date_data = tx_dict.get('date', {})
-            amount_data = tx_dict.get('amount', {})
+            # We need to convert it to TransactionDetail format with proper types.
+            # The dicts come from TransactionDetail.model_dump(), so the casts
+            # below state the shapes the formatter actually produces.
+            date_data = cast("dict[str, object]", tx_dict.get("date", {}))
+            amount_data = cast("dict[str, object]", tx_dict.get("amount", {}))
 
             # Handle timestamp - can be int or str
-            timestamp = date_data.get('timestamp', '')
+            timestamp = date_data.get("timestamp", "")
             if timestamp and isinstance(timestamp, int):
                 timestamp = str(timestamp)
 
-            transactions.append(TransactionDetail(
-                date=DateField(
-                    display=date_data.get('display', ''),
-                    timestamp=int(timestamp) if timestamp else 0
-                ),
-                amount=DisplayRawField(
-                    display=amount_data.get('display', ''),
-                    raw=amount_data.get('raw', 0.0)
-                ),
-                merchant=tx_dict.get('merchant', ''),
-                notice=tx_dict.get('notice', None),
-                currency='',
-                type='',
-                confidence=None,
-                row_id=tx_dict.get('row_id', ''),
-                category_id=original_category,
-                month_id=month_id,
-                account=''  # Account field is required by TransactionDetail
-            ))
+            transactions.append(
+                TransactionDetail(
+                    date=DateField(
+                        display=cast("str", date_data.get("display", "")),
+                        timestamp=int(cast("str | int", timestamp)) if timestamp else 0,
+                    ),
+                    amount=DisplayRawField(
+                        display=cast("str", amount_data.get("display", "")),
+                        raw=cast("float | int", amount_data.get("raw", 0.0)),
+                    ),
+                    merchant=cast("str", tx_dict.get("merchant", "")),
+                    notice=cast("str | None", tx_dict.get("notice", None)),
+                    currency="",
+                    type="",
+                    confidence=None,
+                    row_id=cast("str", tx_dict.get("row_id", "")),
+                    category_id=original_category,
+                    month_id=month_id,
+                    account="",  # Account field is required by TransactionDetail
+                )
+            )
 
         highlights_dict = self._extract_highlights_dict(cached_result)
 
         return CategoryMonthTransactionsApiResponse(
             result_id=result_id,
             account_id=account_id,
-            account_name=account_data['name'],
-            account_formatted_id=account_data.get('formatted_id', ''),
-            account_currency=account_data.get('currency', ''),
+            account_name=account_data["name"],
+            account_formatted_id=account_data.get("formatted_id", ""),
+            account_currency=account_data.get("currency", ""),
             category_id=original_category,
             month_id=month_id,
             month_timestamp=int(original_month_ts) if original_month_ts else 0,
             data=transactions,
-            highlights=highlights_dict
+            highlights=highlights_dict,
         )

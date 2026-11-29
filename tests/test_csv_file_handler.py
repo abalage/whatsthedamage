@@ -1,14 +1,17 @@
 import os
+
 import pytest
+
 from whatsthedamage.models.domain.csv_file_handler import CsvFileHandler
 from whatsthedamage.models.domain.csv_row import CsvRow
+
 from .helpers import create_sample_csv_from_fixture
 
 
 def test_csv_file_reader_init():
-    filename = 'tests/sample.csv'
-    dialect = 'excel'
-    delimiter = ','
+    filename = "tests/sample.csv"
+    dialect = "excel"
+    delimiter = ","
     mapping = {}
 
     reader = CsvFileHandler(filename, dialect, delimiter, mapping)
@@ -25,7 +28,7 @@ def test_csv_file_reader_get_headers(csv_rows, mapping):
     filename = create_sample_csv_from_fixture(csv_rows, mapping)
     static_headers = list(mapping.keys())
 
-    reader = CsvFileHandler(filename, dialect='excel-tab', delimiter='\t', mapping=mapping)
+    reader = CsvFileHandler(filename, dialect="excel-tab", delimiter="\t", mapping=mapping)
 
     reader.read()
     headers = reader.get_headers()
@@ -41,7 +44,7 @@ def test_csv_file_reader_get_headers(csv_rows, mapping):
 def test_csv_file_reader_get_rows(csv_rows, mapping):
     filename = create_sample_csv_from_fixture(csv_rows, mapping)
 
-    reader = CsvFileHandler(filename, dialect='excel-tab', delimiter='\t', mapping=mapping)
+    reader = CsvFileHandler(filename, dialect="excel-tab", delimiter="\t", mapping=mapping)
     reader.read()
     rows = reader.get_rows()
 
@@ -53,7 +56,7 @@ def test_csv_file_reader_get_rows(csv_rows, mapping):
 
 
 def test_csv_file_reader_file_not_found():
-    filename = 'tests/non_existent_file.csv'
+    filename = "tests/non_existent_file.csv"
     reader = CsvFileHandler(filename)
 
     with pytest.raises(FileNotFoundError):

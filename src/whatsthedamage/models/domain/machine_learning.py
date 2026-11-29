@@ -1,12 +1,14 @@
+"""Machine learning pipeline for bank transaction categorization."""
+
 import json
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
-import skops.io as sio
-from jinja2 import Template
 import numpy as np
 import pandas as pd
+import skops.io as sio
+from jinja2 import Template
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
@@ -26,7 +28,7 @@ from whatsthedamage.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def generate_model_card_markdown(model_card: Dict[str, Any]) -> str:
+def generate_model_card_markdown(model_card: dict[str, Any]) -> str:
     """Generate Model Card from HuggingFace official template using Jinja2.
 
     Uses the official HuggingFace Model Card Template (Apache-2.0 licensed).
@@ -40,87 +42,130 @@ def generate_model_card_markdown(model_card: Dict[str, Any]) -> str:
     """
     # Load official HuggingFace template
     template_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        "..", "..", "static", "model-card-template.md"
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "static", "model-card-template.md"
     )
 
     try:
-        with open(template_path, 'r', encoding='utf-8') as f:
+        with open(template_path, "r", encoding="utf-8") as f:
             template_content = f.read()
     except FileNotFoundError:
         logger.warning(f"Template not found at {template_path}")
         return f"# Model Card: {model_card.get('model_name', 'Unknown')}"
 
     # Extract data
-    p = model_card.get('privacy', {})
-    params = model_card.get('parameters', {})
-    training = model_card.get('training_info', {})
-    eval_data = model_card.get('evaluation', {})
-    env = model_card.get('environment', {})
+    model_card.get("privacy", {})
+    params = model_card.get("parameters", {})
+    training = model_card.get("training_info", {})
+    eval_data = model_card.get("evaluation", {})
+    env = model_card.get("environment", {})
 
     # Map to HuggingFace template variables
-    use_hashing = params.get('use_hashing_vectorizer', False)
+    use_hashing = params.get("use_hashing_vectorizer", False)
 
     if use_hashing:
-        hashing_n_features = params.get('hashing_n_features', 1024)
-        preprocessing_text = f"Text cleaning, HashingVectorizer ({hashing_n_features} features) + FunctionTransformer(np.sign)"
+        hashing_n_features = params.get("hashing_n_features", 1024)
+        preprocessing_text = (
+            f"Text cleaning, HashingVectorizer ({hashing_n_features} features) + FunctionTransformer(np.sign)"
+        )
     else:
         preprocessing_text = "Text cleaning, TfidfVectorizer + FunctionTransformer(np.sign)"
 
-    model_name = model_card.get('model_name', 'transaction-classifier')
-    model_type = model_card.get('model_type', 'RandomForestClassifier')
-    developer = model_card.get('developer', 'whatsthedamage')
-    language = model_card.get('language', 'Hungarian')
-    license = model_card.get('license', 'GPL-3.0')
-    repository = model_card.get('repository', 'https://github.com/abalage/whatsthedamage')
-    sklearn_version = env.get('sklearn_version', '1.7.2')
+    model_name = model_card.get("model_name", "transaction-classifier")
+    model_type = model_card.get("model_type", "RandomForestClassifier")
+    developer = model_card.get("developer", "whatsthedamage")
+    language = model_card.get("language", "Hungarian")
+    license = model_card.get("license", "GPL-3.0")
+    repository = model_card.get("repository", "https://github.com/abalage/whatsthedamage")
+    sklearn_version = env.get("sklearn_version", "1.7.2")
 
-    training_data_size = training.get('training_data_size', 'unknown')
-    training_data_period = training.get('training_data_period', 'unknown')
-    category_count = training.get('category_count', 'unknown')
-    test_data_size = eval_data.get('test_data_size', 'unknown')
-    accuracy = eval_data.get('accuracy', 'N/A')
-    macro_f1 = eval_data.get('macro_f1', 'N/A')
-    n_estimators = params.get('n_estimators', 200)
-    max_depth = params.get('max_depth', 'None')
-    min_samples_split = params.get('min_samples_split', 10)
+    training_data_size = training.get("training_data_size", "unknown")
+    training_data_period = training.get("training_data_period", "unknown")
+    category_count = training.get("category_count", "unknown")
+    test_data_size = eval_data.get("test_data_size", "unknown")
+    accuracy = eval_data.get("accuracy", "N/A")
+    macro_f1 = eval_data.get("macro_f1", "N/A")
+    n_estimators = params.get("n_estimators", 200)
+    max_depth = params.get("max_depth", "None")
+    min_samples_split = params.get("min_samples_split", 10)
 
     data = {
-        'model_id': model_name,
-        'model_summary': f"{model_type} for bank transaction categorization",
-        'model_description': f"{model_type} model for classifying bank transactions.",
-        'developers': developer,
-        'language': language,
-        'license': license,
-        'repo': repository,
-        'model_type': model_type,
-        'direct_use': "Classify bank transactions into predefined categories (Deposit, Grocery, Loan, etc.)",
-        'downstream_use': "Can be used as part of personal finance management applications.",
-        'out_of_scope_use': "- Not for financial advice\n- Not for predicting future transactions\n- Not for use with non-Hungarian transaction data",
-        'bias_risks_limitations': "- Trained on Hungarian bank transaction data\n- May not generalize to other languages/countries\n- Limited to categories present in training data\n- Uses HashingVectorizer for privacy",
-        'training_data': f"Approximately {training_data_size} spanning {training_data_period} with {category_count} categories",
-        'preprocessing': preprocessing_text,
-        'training_regime': "CPU",
-        'testing_data': f"{test_data_size} transactions (stratified by category)",
-        'testing_metrics': f"- **Accuracy**: {accuracy}\n- **Macro F1**: {macro_f1}",
-        'results_summary': f"Model achieves {accuracy} accuracy (macro F1: {macro_f1}) on test data. Uses HashingVectorizer for privacy.",
-        'model_specs': f"Random Forest with {n_estimators} estimators, max_depth={max_depth}, min_samples_split={min_samples_split}",
-        'compute_infrastructure': "Training performed on local CPU",
-        'hardware_type': "CPU",
-        'sklearn_version': f"scikit-learn {sklearn_version}",
-        'get_started_code': f'import skops.io as sio\nimport pandas as pd\n\n# Load the model. Only scikit-learn built-in types are required (no\n# whatsthedamage code needed). Calibration internals must be trusted\n# explicitly; omit them if the model was trained without calibration.\ntrusted = [\n    "sklearn.pipeline.Pipeline",\n    "sklearn.compose.ColumnTransformer",\n    "sklearn.feature_extraction.text.HashingVectorizer",\n    "sklearn.ensemble.RandomForestClassifier",\n    "sklearn.preprocessing.FunctionTransformer",\n    "sklearn.calibration.CalibratedClassifierCV",\n    "sklearn.calibration._CalibratedClassifier",\n    "sklearn.calibration._SigmoidCalibration",\n]\nmodel = sio.load("{model_name}.skops", trusted=trusted)\n\n# Predict on new transactions. Apply the documented text-cleaning\n# preprocessing to the "partner" field before prediction (see Model Card).\nX = pd.DataFrame({{\n    "type": ["Payment"],\n    "partner": ["Cleaned Partner Name"],\n    "amount": [-100.0],\n}})\npredictions = model.predict(X)\nprint(predictions)',
-        'model_card_contact': f"For questions, please open an issue at: {repository}/issues",
+        "model_id": model_name,
+        "model_summary": f"{model_type} for bank transaction categorization",
+        "model_description": f"{model_type} model for classifying bank transactions.",
+        "developers": developer,
+        "language": language,
+        "license": license,
+        "repo": repository,
+        "model_type": model_type,
+        "direct_use": "Classify bank transactions into predefined categories (Deposit, Grocery, Loan, etc.)",
+        "downstream_use": "Can be used as part of personal finance management applications.",
+        "out_of_scope_use": (
+            "- Not for financial advice\n- Not for predicting future transactions\n"
+            "- Not for use with non-Hungarian transaction data"
+        ),
+        "bias_risks_limitations": (
+            "- Trained on Hungarian bank transaction data\n"
+            "- May not generalize to other languages/countries\n"
+            "- Limited to categories present in training data\n"
+            "- Uses HashingVectorizer for privacy"
+        ),
+        "training_data": (
+            f"Approximately {training_data_size} spanning {training_data_period} with {category_count} categories"
+        ),
+        "preprocessing": preprocessing_text,
+        "training_regime": "CPU",
+        "testing_data": f"{test_data_size} transactions (stratified by category)",
+        "testing_metrics": f"- **Accuracy**: {accuracy}\n- **Macro F1**: {macro_f1}",
+        "results_summary": (
+            f"Model achieves {accuracy} accuracy (macro F1: {macro_f1}) on test data."
+            " Uses HashingVectorizer for privacy."
+        ),
+        "model_specs": (
+            f"Random Forest with {n_estimators} estimators, max_depth={max_depth},"
+            f" min_samples_split={min_samples_split}"
+        ),
+        "compute_infrastructure": "Training performed on local CPU",
+        "hardware_type": "CPU",
+        "sklearn_version": f"scikit-learn {sklearn_version}",
+        "get_started_code": (
+            "import skops.io as sio\n"
+            "import pandas as pd\n"
+            "\n"
+            "# Load the model. Only scikit-learn built-in types are required (no\n"
+            "# whatsthedamage code needed). Calibration internals must be trusted\n"
+            "# explicitly; omit them if the model was trained without calibration.\n"
+            "trusted = [\n"
+            '    "sklearn.pipeline.Pipeline",\n'
+            '    "sklearn.compose.ColumnTransformer",\n'
+            '    "sklearn.feature_extraction.text.HashingVectorizer",\n'
+            '    "sklearn.ensemble.RandomForestClassifier",\n'
+            '    "sklearn.preprocessing.FunctionTransformer",\n'
+            '    "sklearn.calibration.CalibratedClassifierCV",\n'
+            '    "sklearn.calibration._CalibratedClassifier",\n'
+            '    "sklearn.calibration._SigmoidCalibration",\n'
+            "]\n"
+            f'model = sio.load("{model_name}.skops", trusted=trusted)\n'
+            "\n"
+            "# Predict on new transactions. Apply the documented text-cleaning\n"
+            '# preprocessing to the "partner" field before prediction (see Model Card).\n'
+            "X = pd.DataFrame({\n"
+            '    "type": ["Payment"],\n'
+            '    "partner": ["Cleaned Partner Name"],\n'
+            '    "amount": [-100.0],\n'
+            "})\n"
+            "predictions = model.predict(X)\n"
+            "print(predictions)"
+        ),
+        "model_card_contact": f"For questions, please open an issue at: {repository}/issues",
     }
 
     # Render using Jinja2
     template = Template(template_content)
     return template.render(data)
 
+
 def save(
-    model: Pipeline,
-    model_card: Dict[str, Any],
-    config: MLConfig,
-    test_data_df: Optional[pd.DataFrame] = None
+    model: Pipeline, model_card: dict[str, Any], config: MLConfig, test_data_df: pd.DataFrame | None = None
 ) -> None:
     """Save the trained model, model card, and optionally test data to disk using MLConfig paths.
 
@@ -166,7 +211,7 @@ def save(
         elif test_data_df is not None and config.is_distribution:
             logger.info("Test data NOT saved (distribution mode - privacy protection)")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         error_msg = f"Error during save operation: {e}"
         logger.error(error_msg)
         raise RuntimeError(error_msg)
@@ -182,22 +227,22 @@ def load(model_path: str) -> Pipeline:
         Loaded pipeline model
     """
     try:
-        if model_path.endswith('.skops'):
+        if model_path.endswith(".skops"):
             # Check for untrusted types first
             unknown_types = sio.get_untrusted_types(file=model_path)
             if unknown_types:
                 logger.info(f"Model contains untrusted types: {unknown_types}")
                 # Trust common sklearn and custom types for our use case
                 trusted_types = [
-                    'sklearn.pipeline.Pipeline',
-                    'sklearn.compose.ColumnTransformer',
-                    'sklearn.feature_extraction.text.HashingVectorizer',
-                    'sklearn.feature_extraction.text.TfidfVectorizer',
-                    'sklearn.ensemble.RandomForestClassifier',
-                    'sklearn.calibration.CalibratedClassifierCV',
-                    'sklearn.calibration._CalibratedClassifier',
-                    'sklearn.calibration._SigmoidCalibration',
-                    'sklearn.preprocessing.FunctionTransformer',
+                    "sklearn.pipeline.Pipeline",
+                    "sklearn.compose.ColumnTransformer",
+                    "sklearn.feature_extraction.text.HashingVectorizer",
+                    "sklearn.feature_extraction.text.TfidfVectorizer",
+                    "sklearn.ensemble.RandomForestClassifier",
+                    "sklearn.calibration.CalibratedClassifierCV",
+                    "sklearn.calibration._CalibratedClassifier",
+                    "sklearn.calibration._SigmoidCalibration",
+                    "sklearn.preprocessing.FunctionTransformer",
                 ]
                 return sio.load(model_path, trusted=trusted_types)
         return sio.load(model_path)
@@ -206,8 +251,7 @@ def load(model_path: str) -> Pipeline:
 
 
 def validate_model_for_inference(model: Any) -> None:
-    """
-    Validate that a model is properly fitted and ready for inference.
+    """Validate that a model is properly fitted and ready for inference.
 
     This function performs model-specific checks to ensure the classifier
     is fitted and can be used for prediction. It handles both regular
@@ -221,7 +265,7 @@ def validate_model_for_inference(model: Any) -> None:
     """
     try:
         # Get the actual estimator to validate
-        if hasattr(model, 'named_steps'):
+        if hasattr(model, "named_steps"):
             # This is a Pipeline - get the classifier step
             if "calibration" in model.named_steps:
                 # For calibrated models, get the calibrated classifier
@@ -248,9 +292,9 @@ def validate_model_for_inference(model: Any) -> None:
         logger.error(f"Model validation failed: {e}")
         raise RuntimeError(f"Model validation failed: {e}") from e
 
+
 def apply_ml_text_cleaning(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Apply ML-specific text cleaning to the partner field.
+    """Apply ML-specific text cleaning to the partner field.
 
     This shared utility function is used by both TrainingData and Inference classes
     to ensure consistent text cleaning between training and inference.
@@ -268,21 +312,24 @@ def apply_ml_text_cleaning(df: pd.DataFrame) -> pd.DataFrame:
     text_service = TextCorrectionService()
 
     # Apply ML-specific cleaning to partner field using assign to avoid full copy
-    df_cleaned = df.assign(partner=df['partner'].apply(text_service.clean_partner_field))
+    df_cleaned = df.assign(partner=df["partner"].apply(text_service.clean_partner_field))
 
     logger.info(f"Applied ML-specific text cleaning to {len(df_cleaned)} samples")
     return df_cleaned
 
+
 class Train:
     """Prepare data and pipeline for model training."""
+
     def __init__(
         self,
         training_data_path: str,
-        config: Optional[MLConfig] = None,
+        config: MLConfig | None = None,
     ) -> None:
+        """Initialize the trainer with a training data path and optional config."""
         self._training_data_path = training_data_path
         self._config = config or MLConfig()
-        self._class_weight: Optional[str] = None
+        self._class_weight: str | None = None
 
         # Use MLConfig paths for model and testdata files
         self._model_save_path = self._config.model_path
@@ -290,6 +337,7 @@ class Train:
 
         # Initialize SMOTE service (service layer pattern)
         from whatsthedamage.services.smote_service import SmoteService
+
         self._smote_service = SmoteService(self._config)
 
         # Initialize data attributes
@@ -333,7 +381,11 @@ class Train:
 
         # Always split data to prevent Data Leakage
         self._df_train, self._df_test, self._y_train, self._y_test = train_test_split(
-            self._df, self._y, test_size=self._config.test_size, random_state=self._config.random_state, stratify=self._y
+            self._df,
+            self._y,
+            test_size=self._config.test_size,
+            random_state=self._config.random_state,
+            stratify=self._y,
         )
 
     def _validate_and_clean_data(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -355,7 +407,7 @@ class Train:
 
         return df
 
-    def _identify_rare_categories(self, y: pd.Series) -> List[str]:
+    def _identify_rare_categories(self, y: pd.Series) -> list[str]:
         """Identify categories that need SMOTE oversampling."""
         class_counts = y.value_counts()
 
@@ -369,7 +421,7 @@ class Train:
         logger.info(f"Identified rare categories for SMOTE: {rare_categories}")
         return rare_categories
 
-    def _apply_smote_after_preprocessing(self, X: pd.DataFrame, y: pd.Series) -> Tuple[pd.DataFrame, pd.Series]:
+    def _apply_smote_after_preprocessing(self, X: pd.DataFrame, y: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
         """Apply SMOTE after preprocessing text features to numerical format.
 
         This method delegates SMOTE operations to the SmoteService, following the service layer
@@ -379,14 +431,11 @@ class Train:
         rare_categories = self._identify_rare_categories(y)
 
         # Delegate to SMOTE service
-        x_resampled, y_resampled = self._smote_service.apply_smote(
-            X, y, self._preprocessor, rare_categories
-        )
+        x_resampled, y_resampled = self._smote_service.apply_smote(X, y, self._preprocessor, rare_categories)
 
         # Log results if SMOTE was actually applied
-        if hasattr(x_resampled, 'shape') and hasattr(X, 'shape'):
-            if x_resampled.shape[0] != X.shape[0]:
-                self._log_smote_results(X, x_resampled)
+        if hasattr(x_resampled, "shape") and hasattr(X, "shape") and x_resampled.shape[0] != X.shape[0]:
+            self._log_smote_results(X, x_resampled)
 
         return x_resampled, y_resampled
 
@@ -420,9 +469,7 @@ class Train:
 
         # Apply SMOTE if enabled (after preprocessing)
         if self._config.enable_smote:
-            self._x_train, self._y_train = self._apply_smote_after_preprocessing(
-                self._x_train, self._y_train
-            )
+            self._x_train, self._y_train = self._apply_smote_after_preprocessing(self._x_train, self._y_train)
 
     def _create_preprocessor(self) -> ColumnTransformer:
         """Create and return the feature engineering pipeline.
@@ -436,21 +483,19 @@ class Train:
                 n_features=self._config.hashing_n_features,
                 alternate_sign=self._config.hashing_alternate_sign,
                 lowercase=True,
-                strip_accents="unicode"
+                strip_accents="unicode",
             )
             partner_vectorizer = HashingVectorizer(
                 n_features=self._config.hashing_n_features,
                 alternate_sign=self._config.hashing_alternate_sign,
                 lowercase=True,
                 strip_accents="unicode",
-                ngram_range=(1, 1)
+                ngram_range=(1, 1),
             )
         else:
             # Use TfidfVectorizer (stores vocabulary - privacy risk)
             type_vectorizer = TfidfVectorizer(
-                lowercase=True,
-                strip_accents="unicode",
-                stop_words=self._config.hungarian_type_stop_words
+                lowercase=True, strip_accents="unicode", stop_words=self._config.hungarian_type_stop_words
             )
             partner_vectorizer = TfidfVectorizer(
                 lowercase=True,
@@ -465,7 +510,7 @@ class Train:
                 ("partner_vec", partner_vectorizer, "partner"),
                 ("amount_sign", FunctionTransformer(np.sign, validate=False), ["amount"]),
             ],
-            n_jobs=self._config.n_jobs
+            n_jobs=self._config.n_jobs,
         )
 
     def _create_pipeline(self) -> Pipeline:
@@ -475,8 +520,10 @@ class Train:
             min_samples_split=self._config.min_samples_split,
             n_estimators=self._config.n_estimators,
             max_depth=self._config.max_depth,
-            class_weight=self._class_weight if self._class_weight in ('balanced', 'balanced_subsample', None) else None,
-            n_jobs=self._config.n_jobs  # Use configured number of jobs for RandomForest
+            class_weight=self._class_weight
+            if self._class_weight in ("balanced", "balanced_subsample", None)
+            else None,
+            n_jobs=self._config.n_jobs,  # Use configured number of jobs for RandomForest
         )
 
         # Create base pipeline
@@ -488,7 +535,7 @@ class Train:
                 estimator=pipeline,
                 method=self._config.calibration_method,
                 cv=self._config.calibration_cv,
-                n_jobs=self._config.n_jobs  # Use configured number of jobs for calibration
+                n_jobs=self._config.n_jobs,  # Use configured number of jobs for calibration
             )
             return Pipeline([("calibration", calibrated_classifier)], memory=None)
 
@@ -506,7 +553,10 @@ class Train:
         if "calibration" in model.named_steps:
             # For calibrated models, access the fitted preprocessor from the calibrated estimators
             calibration_step = model.named_steps["calibration"]
-            if hasattr(calibration_step, 'calibrated_classifiers_') and len(calibration_step.calibrated_classifiers_) > 0:
+            if (
+                hasattr(calibration_step, "calibrated_classifiers_")
+                and len(calibration_step.calibrated_classifiers_) > 0
+            ):
                 # Get the fitted estimator from the first calibrated classifier
                 fitted_estimator = calibration_step.calibrated_classifiers_[0].estimator
                 return fitted_estimator.named_steps["preprocessor"]
@@ -518,8 +568,8 @@ class Train:
             return model.named_steps["preprocessor"]
 
     def _create_model_card(
-        self, model: Pipeline, tuning_method: Optional[str] = None, best_params: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        self, model: Pipeline, tuning_method: str | None = None, best_params: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Create a Model Card dictionary for the trained model.
 
         Based on HuggingFace Model Card standard with transaction-classification specific fields.
@@ -536,7 +586,7 @@ class Train:
         # Get processed feature matrix shape from the fitted preprocessor
         preprocessor = self._get_preprocessor_from_model(model)
         # Try to get shape from transformer attributes first to avoid re-transforming
-        if hasattr(preprocessor, 'transformers_') and len(preprocessor.transformers_) > 0:
+        if hasattr(preprocessor, "transformers_") and len(preprocessor.transformers_) > 0:
             # Transform a small sample to get shape (HashingVectorizer doesn't have shape attribute)
             sample_shape = preprocessor.transform(self._x_train.head(1)).shape
             processed_shape = (len(self._x_train), sample_shape[1])
@@ -549,7 +599,7 @@ class Train:
         category_count = len(self._y.unique())
 
         # Build Model Card with privacy-preserving metadata
-        model_card: Dict[str, Any] = {
+        model_card: dict[str, Any] = {
             "model_name": f"transaction_classifier_{self._config.model_version}",
             "version": self._config.model_version,
             "model_type": "RandomForestClassifier",
@@ -567,7 +617,9 @@ class Train:
                 "calibration_enabled": self._config.enable_calibration,
                 "use_hashing_vectorizer": self._config.use_hashing_vectorizer,
                 "hashing_n_features": self._config.hashing_n_features if self._config.use_hashing_vectorizer else None,
-                "hashing_alternate_sign": self._config.hashing_alternate_sign if self._config.use_hashing_vectorizer else None,
+                "hashing_alternate_sign": self._config.hashing_alternate_sign
+                if self._config.use_hashing_vectorizer
+                else None,
                 "n_jobs": self._config.n_jobs,
                 "test_size": self._config.test_size,
             },
@@ -577,8 +629,9 @@ class Train:
                 "category_count": category_count,
                 "feature_columns": self._config.feature_columns,
                 "feature_matrix_shape": list(processed_shape),
-                "preprocessing": "TextCorrectionService + HashingVectorizer + FunctionTransformer(np.sign)" if self._config.use_hashing_vectorizer
-                               else "TextCorrectionService + TfidfVectorizer + FunctionTransformer(np.sign)",
+                "preprocessing": "TextCorrectionService + HashingVectorizer + FunctionTransformer(np.sign)"
+                if self._config.use_hashing_vectorizer
+                else "TextCorrectionService + TfidfVectorizer + FunctionTransformer(np.sign)",
             },
             "evaluation": {
                 "test_data_size": f"{len(self._df_test)} transactions",
@@ -609,11 +662,15 @@ class Train:
             model_card["parameters"]["calibration_cv"] = self._config.calibration_cv
 
         logger.info(f"Feature matrix shape after preprocessing: {processed_shape}")
-        logger.info(f"Model Card created with privacy settings: vocabulary_stored={not self._config.use_hashing_vectorizer}, safe_for_public_use={self._config.use_hashing_vectorizer and self._config.is_distribution}")
+        logger.info(
+            "Model Card created with privacy settings: "
+            f"vocabulary_stored={not self._config.use_hashing_vectorizer}, "
+            f"safe_for_public_use={self._config.use_hashing_vectorizer and self._config.is_distribution}"
+        )
 
         return model_card
 
-    def _compute_evaluation_metrics(self, model: Pipeline) -> Dict[str, Any]:
+    def _compute_evaluation_metrics(self, model: Pipeline) -> dict[str, Any]:
         """Compute evaluation metrics on the held-out test set.
 
         This is computed before the test data is potentially discarded in
@@ -629,20 +686,15 @@ class Train:
         try:
             y_pred = model.predict(self._x_test)
             accuracy = float(accuracy_score(self._y_test, y_pred))
-            report = classification_report(
-                self._y_test, y_pred, output_dict=True, zero_division=0
-            )
+            report = classification_report(self._y_test, y_pred, output_dict=True, zero_division=0)
             macro_f1 = float(report.get("macro avg", {}).get("f1-score", 0.0))
-            logger.info(
-                f"Evaluation metrics on held-out test set: accuracy={accuracy:.4f}, "
-                f"macro_f1={macro_f1:.4f}"
-            )
+            logger.info(f"Evaluation metrics on held-out test set: accuracy={accuracy:.4f}, macro_f1={macro_f1:.4f}")
             return {
                 "accuracy": accuracy,
                 "macro_f1": macro_f1,
                 "classification_report": report,
             }
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not compute evaluation metrics: {e}")
             return {
                 "accuracy": None,
@@ -651,7 +703,7 @@ class Train:
             }
 
     def _save_model(
-        self, model: Pipeline, tuning_method: Optional[str] = None, best_params: Optional[Dict[str, Any]] = None
+        self, model: Pipeline, tuning_method: str | None = None, best_params: dict[str, Any] | None = None
     ) -> None:
         """Save the trained model, Model Card, and optionally test data.
 
@@ -681,15 +733,10 @@ class Train:
 
         # Delegate all file saving to the enhanced save function
         try:
-            save(
-                model=model,
-                model_card=model_card,
-                config=self._config,
-                test_data_df=test_data_with_labels
-            )
+            save(model=model, model_card=model_card, config=self._config, test_data_df=test_data_with_labels)
         except Exception as e:
             logger.error(f"Model saving has failed: {e}")
-            raise e
+            raise
 
     def train(self) -> None:
         """Train the model with fixed hyperparameters."""
@@ -719,7 +766,7 @@ class Train:
         else:
             classifier_prefix = "classifier__"
 
-        cross_validation_params: Dict[str, List[Any]] = {
+        cross_validation_params: dict[str, list[Any]] = {
             f"{classifier_prefix}n_estimators": [50, 100, 200],
             f"{classifier_prefix}max_depth": [None, 10, 20, 30],
             f"{classifier_prefix}min_samples_split": [2, 5, 10],
@@ -754,12 +801,12 @@ class Train:
 
         return self._model
 
+
 class Metrics:
     """Calculate model evaluation metrics - PURE DATA LAYER."""
 
-    def __init__(self, model_path: str, test_data_path: str, config: Optional[MLConfig] = None) -> None:
-        """
-        Initialize Metrics with a trained model and test data.
+    def __init__(self, model_path: str, test_data_path: str, config: MLConfig | None = None) -> None:
+        """Initialize Metrics with a trained model and test data.
 
         Args:
             model_path: Path to trained model file
@@ -805,39 +852,39 @@ class Metrics:
 
         return df_cleaned
 
-    def get_metrics_data(self) -> Dict[str, Any]:
+    def get_metrics_data(self) -> dict[str, Any]:
         """Return raw data for rendering - NO FORMATTING."""
         return {
-            'accuracy': accuracy_score(self.y_test, self.y_pred),
-            'confusion_matrix': self._get_confusion_matrix_data(),
-            'confusion_matrix_content': self._get_confusion_matrix_content(),
-            'classification_report': classification_report(self.y_test, self.y_pred),
-            'confused_pairs': self._get_confused_pairs_data(),
-            'confidence_analysis': self._get_confidence_analysis_data(),
-            'merchant_analysis': self._get_merchant_analysis_data(),
-            'predictions': self._convert_to_list(self.y_pred),
-            'probabilities': self._convert_to_list(self.y_proba),
-            'test_samples': self._get_test_samples_data()
+            "accuracy": accuracy_score(self.y_test, self.y_pred),
+            "confusion_matrix": self._get_confusion_matrix_data(),
+            "confusion_matrix_content": self._get_confusion_matrix_content(),
+            "classification_report": classification_report(self.y_test, self.y_pred),
+            "confused_pairs": self._get_confused_pairs_data(),
+            "confidence_analysis": self._get_confidence_analysis_data(),
+            "merchant_analysis": self._get_merchant_analysis_data(),
+            "predictions": self._convert_to_list(self.y_pred),
+            "probabilities": self._convert_to_list(self.y_proba),
+            "test_samples": self._get_test_samples_data(),
         }
 
-    def _get_confusion_matrix_data(self) -> Dict[str, Any]:
+    def _get_confusion_matrix_data(self) -> dict[str, Any]:
         """Return raw confusion matrix data."""
         classes = sorted(self.y_test.unique())
         cm = confusion_matrix(self.y_test, self.y_pred, labels=classes)
         abbr_classes = [self._create_abbreviation(cls, classes) for cls in classes]
 
         return {
-            'classes': classes,
-            'matrix': cm.tolist() if hasattr(cm, 'tolist') else cm,
-            'abbreviations': abbr_classes
+            "classes": classes,
+            "matrix": cm.tolist() if hasattr(cm, "tolist") else cm,
+            "abbreviations": abbr_classes,
         }
 
     def _get_confusion_matrix_content(self) -> str:
         """Return formatted confusion matrix content for display."""
         cm_data = self._get_confusion_matrix_data()
-        classes = cm_data['classes']
-        matrix = cm_data['matrix']
-        abbreviations = cm_data['abbreviations']
+        classes = cm_data["classes"]
+        matrix = cm_data["matrix"]
+        abbreviations = cm_data["abbreviations"]
 
         # Create DataFrame for confusion matrix display
         cm_df = pd.DataFrame(matrix, index=abbreviations, columns=abbreviations)
@@ -849,9 +896,8 @@ class Metrics:
 
         return f"{confusion_matrix_header}\n{confusion_matrix_table}\n\nLegend:\n{legend}"
 
-    def _create_abbreviation(self, class_name: str, all_classes: List[str]) -> str:
-        """
-        Create a unique abbreviation for a class name.
+    def _create_abbreviation(self, class_name: str, all_classes: list[str]) -> str:
+        """Create a unique abbreviation for a class name.
 
         Args:
             class_name: The full class name
@@ -866,9 +912,8 @@ class Metrics:
 
         return self._find_unique_abbreviation(class_name, all_classes)
 
-    def _find_unique_abbreviation(self, class_name: str, all_classes: List[str]) -> str:
-        """
-        Find a unique abbreviation by progressively increasing length.
+    def _find_unique_abbreviation(self, class_name: str, all_classes: list[str]) -> str:
+        """Find a unique abbreviation by progressively increasing length.
 
         Args:
             class_name: The full class name
@@ -889,9 +934,8 @@ class Metrics:
         # Fallback: use first 3 chars + last char if no unique abbreviation found
         return (class_name[:3] + class_name[-1]).upper()
 
-    def _is_abbreviation_unique(self, abbr: str, class_name: str, all_classes: List[str], abbr_length: int) -> bool:
-        """
-        Check if an abbreviation is unique among all class names.
+    def _is_abbreviation_unique(self, abbr: str, class_name: str, all_classes: list[str], abbr_length: int) -> bool:
+        """Check if an abbreviation is unique among all class names.
 
         Args:
             abbr: The abbreviation to check
@@ -911,7 +955,7 @@ class Metrics:
                 return False
         return True
 
-    def _get_confused_pairs_data(self) -> List[Dict[str, Any]]:
+    def _get_confused_pairs_data(self) -> list[dict[str, Any]]:
         """Return raw confused pairs data for rendering."""
         classes = sorted(self.y_test.unique())
         cm = confusion_matrix(self.y_test, self.y_pred, labels=classes)
@@ -920,124 +964,123 @@ class Metrics:
         for i, actual_class in enumerate(classes):
             for j, predicted_class in enumerate(classes):
                 if i != j and cm[i, j] > 0:
-                    confused_pairs.append({
-                        'actual': actual_class,
-                        'predicted': predicted_class,
-                        'count': int(cm[i, j]),
-                        'percent_of_actual': float((cm[i, j] / cm[i, :].sum()) * 100)
-                    })
+                    confused_pairs.append(
+                        {
+                            "actual": actual_class,
+                            "predicted": predicted_class,
+                            "count": int(cm[i, j]),
+                            "percent_of_actual": float((cm[i, j] / cm[i, :].sum()) * 100),
+                        }
+                    )
 
         # Sort by confusion count
-        confused_pairs.sort(key=lambda x: x['count'], reverse=True)
+        confused_pairs.sort(key=lambda x: x["count"], reverse=True)
 
         return confused_pairs[:10]  # Top 10 confused pairs
 
-    def _get_confidence_analysis_data(self) -> Dict[str, Any]:
+    def _get_confidence_analysis_data(self) -> dict[str, Any]:
         """Return raw confidence analysis data."""
         # Create DataFrame with predictions and confidence for the validation/test set
-        if hasattr(self.x_test, 'index'):
+        if hasattr(self.x_test, "index"):
             # If x_test has index, use it to align with original data
             test_data_subset = self.test_data.loc[self.x_test.index]
         else:
             # If no index, create a subset based on the prediction length
-            test_data_subset = self.test_data.iloc[:len(self.y_pred)]
+            test_data_subset = self.test_data.iloc[: len(self.y_pred)]
 
         # Avoid copying the entire DataFrame - use assign to add columns
-        results_df = test_data_subset.assign(
-            predicted=self.y_pred,
-            confidence=self.y_proba.max(axis=1)
-        )
-        results_df['correct'] = results_df['category_id'] == results_df['predicted']
+        results_df = test_data_subset.assign(predicted=self.y_pred, confidence=self.y_proba.max(axis=1))
+        results_df["correct"] = results_df["category_id"] == results_df["predicted"]
 
         # Misclassified samples
-        misclassified = results_df[~results_df['correct']]
+        misclassified = results_df[~results_df["correct"]]
 
         if len(misclassified) == 0:
             return {
-                'low_conf_count': 0,
-                'low_conf_percentage': 0.0,
-                'low_conf_errors': [],
-                'high_conf_count': 0,
-                'high_conf_errors': []
+                "low_conf_count": 0,
+                "low_conf_percentage": 0.0,
+                "low_conf_errors": [],
+                "high_conf_count": 0,
+                "high_conf_errors": [],
             }
 
         # Low confidence errors
-        low_conf = misclassified[misclassified['confidence'] < 0.7]
+        low_conf = misclassified[misclassified["confidence"] < 0.7]
         low_conf_errors = []
-        for _, row in low_conf.sort_values('confidence').head(20).iterrows():
-            low_conf_errors.append({
-                'actual': row['category_id'],
-                'predicted': row['predicted'],
-                'confidence': float(row['confidence']),
-                'partner': str(row['partner'])
-            })
+        for _, row in low_conf.sort_values("confidence").head(20).iterrows():
+            low_conf_errors.append(
+                {
+                    "actual": row["category_id"],
+                    "predicted": row["predicted"],
+                    "confidence": float(row["confidence"]),
+                    "partner": str(row["partner"]),
+                }
+            )
 
         # High confidence errors
-        high_conf = misclassified[misclassified['confidence'] >= 0.9]
+        high_conf = misclassified[misclassified["confidence"] >= 0.9]
         high_conf_errors = []
         for _, row in high_conf.head(20).iterrows():
-            high_conf_errors.append({
-                'actual': row['category_id'],
-                'predicted': row['predicted'],
-                'confidence': float(row['confidence']),
-                'partner': str(row['partner'])
-            })
+            high_conf_errors.append(
+                {
+                    "actual": row["category_id"],
+                    "predicted": row["predicted"],
+                    "confidence": float(row["confidence"]),
+                    "partner": str(row["partner"]),
+                }
+            )
 
         return {
-            'low_conf_count': len(low_conf),
-            'low_conf_percentage': float((len(low_conf) / len(misclassified)) * 100),
-            'low_conf_errors': low_conf_errors,
-            'high_conf_count': len(high_conf),
-            'high_conf_errors': high_conf_errors
+            "low_conf_count": len(low_conf),
+            "low_conf_percentage": float((len(low_conf) / len(misclassified)) * 100),
+            "low_conf_errors": low_conf_errors,
+            "high_conf_count": len(high_conf),
+            "high_conf_errors": high_conf_errors,
         }
 
-    def _get_merchant_analysis_data(self) -> List[Dict[str, Any]]:
+    def _get_merchant_analysis_data(self) -> list[dict[str, Any]]:
         """Return raw merchant analysis data."""
         # Create DataFrame with predictions for the validation/test set
         test_indices = self.test_data.index.isin(self.x_test.index)
         results_df = self.test_data[test_indices].assign(
-            predicted=self.y_pred,
-            correct=lambda x: x['category_id'] == self.y_pred
+            predicted=self.y_pred, correct=lambda x: x["category_id"] == self.y_pred
         )
 
         # Misclassified samples
-        misclassified = results_df[~results_df['correct']]
+        misclassified = results_df[~results_df["correct"]]
 
         if len(misclassified) == 0:
             return []
 
         # Merchant error analysis
-        merchant_errors = misclassified.groupby('partner').size().sort_values(ascending=False)
+        merchant_errors = misclassified.groupby("partner").size().sort_values(ascending=False)
 
         merchant_data = []
         for merchant, count in merchant_errors.head(10).items():
             percentage = float((count / len(misclassified)) * 100)
             merchant_str = str(merchant)  # Ensure merchant is a string
-            display_name = (merchant_str[:25] + '...') if len(merchant_str) > 28 else merchant_str
-            merchant_data.append({
-                'display_name': display_name,
-                'count': int(count),
-                'percentage': percentage
-            })
+            display_name = (merchant_str[:25] + "...") if len(merchant_str) > 28 else merchant_str
+            merchant_data.append({"display_name": display_name, "count": int(count), "percentage": percentage})
 
         return merchant_data
 
-    def _get_test_samples_data(self) -> List[Dict[str, Any]]:
+    def _get_test_samples_data(self) -> list[dict[str, Any]]:
         """Return raw test sample data for rendering."""
-        return [{
-            'actual': str(actual),
-            'predicted': str(predicted),
-            'confidence': float(confidence),
-            'partner': str(partner),
-            'amount': float(amount)
-        } for actual, predicted, confidence, partner, amount in zip(
-            self.y_test, self.y_pred, self.y_proba.max(axis=1),
-            self.test_data['partner'], self.test_data['amount']
-        )]
+        return [
+            {
+                "actual": str(actual),
+                "predicted": str(predicted),
+                "confidence": float(confidence),
+                "partner": str(partner),
+                "amount": float(amount),
+            }
+            for actual, predicted, confidence, partner, amount in zip(
+                self.y_test, self.y_pred, self.y_proba.max(axis=1), self.test_data["partner"], self.test_data["amount"]
+            )
+        ]
 
-    def _convert_to_list(self, data: Any) -> List[Any]:
-        """
-        Convert array-like data to a list format.
+    def _convert_to_list(self, data: Any) -> list[Any]:
+        """Convert array-like data to a list format.
 
         Handles numpy arrays, tuples of arrays, and other iterable types that can be
         returned by scikit-learn's predict() and predict_proba() methods.
@@ -1048,7 +1091,7 @@ class Metrics:
         Returns:
             List representation of the input data
         """
-        if hasattr(data, 'tolist'):
+        if hasattr(data, "tolist"):
             # Single numpy array case
             return data.tolist()  # type: ignore[no-any-return]
         elif isinstance(data, tuple) and len(data) > 0:
@@ -1066,8 +1109,12 @@ class Metrics:
                 # If all else fails, return empty list
                 return []
 
+
 class Inference:
-    def __init__(self, model_path: str, new_data: Union[str, List[CsvRow]], config: Optional[MLConfig] = None) -> None:
+    """Run predictions on new transaction data using a trained model."""
+
+    def __init__(self, model_path: str, new_data: str | list[CsvRow], config: MLConfig | None = None) -> None:
+        """Initialize with a model path, input data, and optional config."""
         self.config = config or MLConfig()
         # self.model: Pipeline = load(self.config.model_path)
         self.model_path = model_path if model_path else self.config.model_path
@@ -1075,15 +1122,15 @@ class Inference:
         self.df_input = self._prepare_input_data(new_data)
         self.df_output = self._make_predictions(self.df_input)
 
-    def _prepare_input_data(self, new_data: Union[str, List[CsvRow]]) -> pd.DataFrame:
+    def _prepare_input_data(self, new_data: str | list[CsvRow]) -> pd.DataFrame:
         """Prepare input data as a DataFrame."""
         if isinstance(new_data, str):
             loaded = load_json_data(new_data)
             df_input = pd.DataFrame(loaded)
-        elif isinstance(new_data, List):
+        elif isinstance(new_data, list):
             df_input = pd.DataFrame([row.__dict__ for row in new_data])
         else:
-            raise ValueError("Input must be a JSON file path or a List[dict].")
+            raise TypeError("Input must be a JSON file path or a List[dict].")
 
         if df_input.empty:
             raise ValueError("Input DataFrame is empty.")
@@ -1106,7 +1153,7 @@ class Inference:
         df_output["prediction_confidence"] = confidence
         return df_output
 
-    def get_predictions(self) -> List[CsvRow]:
+    def get_predictions(self) -> list[CsvRow]:
         """Return predictions as a list of CsvRow objects with 'category_id' overwritten and confidence included."""
         df_filtered = self.df_output.copy()
         df_filtered["category_id"] = df_filtered["predicted_category_id"]
@@ -1121,8 +1168,8 @@ class Inference:
                     "partner": "partner",
                     "amount": "amount",
                     "currency": "currency",
-                    "category_id": "category_id"
-                }
+                    "category_id": "category_id",
+                },
             )
             # Set confidence from prediction
             csv_row.confidence = row["prediction_confidence"]
@@ -1132,10 +1179,10 @@ class Inference:
 
     def print_inference_data(self, with_confidence: bool = False) -> None:
         """Print the DataFrame with inference data."""
-        pd.set_option('display.max_columns', None)
-        pd.set_option('display.max_rows', None)
-        pd.set_option('display.width', 130)
-        pd.set_option('display.expand_frame_repr', False)
+        pd.set_option("display.max_columns", None)
+        pd.set_option("display.max_rows", None)
+        pd.set_option("display.width", 130)
+        pd.set_option("display.expand_frame_repr", False)
 
         cols = self.config.feature_columns + ["predicted_category_id"]
         if with_confidence:

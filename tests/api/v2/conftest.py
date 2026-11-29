@@ -33,7 +33,7 @@ class AuthContext:
     @property
     def csrf_headers(self) -> dict[str, str]:
         """Headers required for state-changing requests."""
-        return {'X-CSRF-Token': self.csrf_token}
+        return {"X-CSRF-Token": self.csrf_token}
 
 
 @pytest.fixture
@@ -44,19 +44,20 @@ def api_app() -> Any:
         Flask application with all services and blueprints registered.
     """
     with tempfile.TemporaryDirectory() as temp_dir:
-        db_path = os.path.join(temp_dir, 'test_api.db')
-        previous_uri = os.environ.get('WHATSTHEDAMAGE_DATABASE_URI')
-        os.environ['WHATSTHEDAMAGE_DATABASE_URI'] = f'sqlite:///{db_path}'
+        db_path = os.path.join(temp_dir, "test_api.db")
+        previous_uri = os.environ.get("WHATSTHEDAMAGE_DATABASE_URI")
+        os.environ["WHATSTHEDAMAGE_DATABASE_URI"] = f"sqlite:///{db_path}"
         try:
             from whatsthedamage.app import create_app
+
             app = create_app()
-            app.config['TESTING'] = True
+            app.config["TESTING"] = True
             yield app
         finally:
             if previous_uri is None:
-                os.environ.pop('WHATSTHEDAMAGE_DATABASE_URI', None)
+                os.environ.pop("WHATSTHEDAMAGE_DATABASE_URI", None)
             else:
-                os.environ['WHATSTHEDAMAGE_DATABASE_URI'] = previous_uri
+                os.environ["WHATSTHEDAMAGE_DATABASE_URI"] = previous_uri
 
 
 def csrf_token_from_response(response: Any) -> str:
@@ -75,15 +76,13 @@ def csrf_token_from_response(response: Any) -> str:
     Raises:
         AssertionError: When the response carries no csrf_token cookie.
     """
-    for header in response.headers.getlist('Set-Cookie'):
-        if header.startswith('csrf_token='):
-            return header.split(';', 1)[0].split('=', 1)[1]
-    raise AssertionError('No csrf_token cookie in response headers')
+    for header in response.headers.getlist("Set-Cookie"):
+        if header.startswith("csrf_token="):
+            return header.split(";", 1)[0].split("=", 1)[1]
+    raise AssertionError("No csrf_token cookie in response headers")
 
 
-def register_pending(
-    client: Any, username: str, password: str = 'password-123456'
-) -> dict[str, Any]:
+def register_pending(client: Any, username: str, password: str = "password-123456") -> dict[str, Any]:
     """Phase 1 of registration: create a pending registration.
 
     Args:
@@ -95,17 +94,12 @@ def register_pending(
         The pending registration payload (pending_token,
         recovery_code, expires_at).
     """
-    response = client.post(
-        '/api/v2/auth/register',
-        json={'username': username, 'password': password}
-    )
+    response = client.post("/api/v2/auth/register", json={"username": username, "password": password})
     assert response.status_code == 201, response.get_json()
     return response.get_json()
 
 
-def confirm_registration(
-    client: Any, pending_token: str, recovery_code: str, **kwargs: Any
-) -> Any:
+def confirm_registration(client: Any, pending_token: str, recovery_code: str, **kwargs: Any) -> Any:
     """Phase 2 of registration: confirm a pending registration.
 
     Args:
@@ -119,15 +113,13 @@ def confirm_registration(
         The Flask response of the confirm call.
     """
     return client.post(
-        '/api/v2/auth/register/confirm',
-        json={'pending_token': pending_token, 'recovery_code': recovery_code},
-        **kwargs
+        "/api/v2/auth/register/confirm",
+        json={"pending_token": pending_token, "recovery_code": recovery_code},
+        **kwargs,
     )
 
 
-def register_user(
-    client: Any, username: str, password: str = 'password-123456'
-) -> Any:
+def register_user(client: Any, username: str, password: str = "password-123456") -> Any:
     """Run the full two-phase registration and return the confirm response.
 
     Args:
@@ -139,16 +131,12 @@ def register_user(
         The 200 confirm response (user + session cookies set).
     """
     pending = register_pending(client, username, password)
-    response = confirm_registration(
-        client, pending['pending_token'], pending['recovery_code']
-    )
+    response = confirm_registration(client, pending["pending_token"], pending["recovery_code"])
     assert response.status_code == 200, response.get_json()
     return response
 
 
-def _register_user(
-    app: Flask, username: str, password: str = 'password-123456'
-) -> AuthContext:
+def _register_user(app: Flask, username: str, password: str = "password-123456") -> AuthContext:
     """Register a user and return an authenticated client context.
 
     Args:
@@ -163,23 +151,20 @@ def _register_user(
     response = register_user(client, username, password)
     data = response.get_json()
     return AuthContext(
-        client=client,
-        csrf_token=csrf_token_from_response(response),
-        user_id=data['user']['id'],
-        username=username
+        client=client, csrf_token=csrf_token_from_response(response), user_id=data["user"]["id"], username=username
     )
 
 
 @pytest.fixture
 def auth_context(api_app: Flask) -> AuthContext:
     """Authenticated client for the primary test user 'alice'."""
-    return _register_user(api_app, 'alice')
+    return _register_user(api_app, "alice")
 
 
 @pytest.fixture
 def second_auth_context(api_app: Flask) -> AuthContext:
     """Authenticated client for a second user 'bob'."""
-    return _register_user(api_app, 'bob')
+    return _register_user(api_app, "bob")
 
 
 def create_transaction(context: AuthContext, **overrides: Any) -> dict[str, Any]:
@@ -193,20 +178,16 @@ def create_transaction(context: AuthContext, **overrides: Any) -> dict[str, Any]
         The created transaction entity as returned by the API.
     """
     payload: dict[str, Any] = {
-        'date': '2026-01-15',
-        'transaction_type': 'debit',
-        'original_partner': 'TEST MERCHANT',
-        'amount': -42.5,
-        'currency': 'EUR',
-        'account': 'main',
-        'category_id': 'grocery',
-        'confidence': 0.9,
+        "date": "2026-01-15",
+        "transaction_type": "debit",
+        "original_partner": "TEST MERCHANT",
+        "amount": -42.5,
+        "currency": "EUR",
+        "account": "main",
+        "category_id": "grocery",
+        "confidence": 0.9,
     }
     payload.update(overrides)
-    response = context.client.post(
-        '/api/v2/transactions',
-        json=payload,
-        headers=context.csrf_headers
-    )
+    response = context.client.post("/api/v2/transactions", json=payload, headers=context.csrf_headers)
     assert response.status_code == 201, response.get_json()
     return response.get_json()

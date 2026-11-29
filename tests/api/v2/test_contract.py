@@ -10,43 +10,48 @@ Each test validates:
 3. Field types are correct
 4. Response can be parsed by the Pydantic model
 """
+
 import pytest
 
+from tests.api_test_utils import MockProcessingService
 from whatsthedamage.models.api.responses import (
-    ResultsApiResponse,
     RecalculateApiResponse,
+    ResultsApiResponse,
 )
 from whatsthedamage.models.common.error_models import ErrorResponse
 from whatsthedamage.models.domain.dt_models import DetailedResponse
-from tests.api_test_utils import MockProcessingService
 
-
-CSRF_HEADERS = {'X-CSRF-Token': 'test_csrf_token'}
+CSRF_HEADERS = {"X-CSRF-Token": "test_csrf_token"}
 
 
 @pytest.fixture
 def sample_csv_file():
     """Sample CSV file for testing."""
     from tests.api_test_utils import create_csv_bytes
-    content = create_csv_bytes([
-        ['2024-01-01', '100.00', 'Test Merchant', 'deposit', 'EUR'],
-        ['2024-01-02', '-200.00', 'Another Merchant', 'withdrawal', 'EUR'],
-        ['2024-01-03', '300.00', 'SALARY', 'deposit', 'EUR'],
-    ])
-    return (content, 'test.csv')
+
+    content = create_csv_bytes(
+        [
+            ["2024-01-01", "100.00", "Test Merchant", "deposit", "EUR"],
+            ["2024-01-02", "-200.00", "Another Merchant", "withdrawal", "EUR"],
+            ["2024-01-03", "300.00", "SALARY", "deposit", "EUR"],
+        ]
+    )
+    return (content, "test.csv")
 
 
 def _setup_mock_with_data(mock_processing_service):
     """Helper to configure mock processing service with test data."""
-    detail_row = MockProcessingService.create_detail_row('grocery', 100.0, 'Test Merchant')
-    detail_row2 = MockProcessingService.create_detail_row('transport', 200.0, 'Another Merchant')
-    mock_processing_service.process_with_details.return_value = \
-        MockProcessingService.create_detailed_result([detail_row, detail_row2], row_count=3)
+    detail_row = MockProcessingService.create_detail_row("grocery", 100.0, "Test Merchant")
+    detail_row2 = MockProcessingService.create_detail_row("transport", 200.0, "Another Merchant")
+    mock_processing_service.process_with_details.return_value = MockProcessingService.create_detailed_result(
+        [detail_row, detail_row2], row_count=3
+    )
 
 
 # =============================================================================
 # Process Endpoint Contract Tests
 # =============================================================================
+
 
 class TestProcessEndpoint:
     """Contract tests for POST /api/v2/processing-results endpoint."""
@@ -57,9 +62,9 @@ class TestProcessEndpoint:
         """Verify /processing-results returns metadata only (new schema)."""
         _setup_mock_with_data(mock_processing_service)
         response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
 
@@ -67,18 +72,18 @@ class TestProcessEndpoint:
         data = response.get_json()
 
         # Verify new metadata-only response format
-        assert 'result_id' in data
-        assert 'user_id' in data
-        assert 'csv_profile_id' in data
-        assert 'row_count' in data
-        assert 'processing_time' in data
-        assert 'ml_enabled' in data
-        assert 'start_date' in data
-        assert 'end_date' in data
-        assert 'created_at' in data
+        assert "result_id" in data
+        assert "user_id" in data
+        assert "csv_profile_id" in data
+        assert "row_count" in data
+        assert "processing_time" in data
+        assert "ml_enabled" in data
+        assert "start_date" in data
+        assert "end_date" in data
+        assert "created_at" in data
 
         # Verify no old fields are present
-        assert len(data['result_id']) > 0
+        assert len(data["result_id"]) > 0
 
     def test_process_response_has_metadata_only_structure(
         self, api_client_with_mock, mock_processing_service, sample_csv_file
@@ -86,56 +91,55 @@ class TestProcessEndpoint:
         """Verify /processing-results response has metadata only (new schema)."""
         _setup_mock_with_data(mock_processing_service)
         response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
 
         data = response.get_json()
 
         # Check metadata-only structure (new schema)
-        assert 'result_id' in data
-        assert 'user_id' in data
-        assert 'csv_profile_id' in data
-        assert 'row_count' in data
-        assert 'processing_time' in data
-        assert 'ml_enabled' in data
-        assert 'start_date' in data
-        assert 'end_date' in data
-        assert 'created_at' in data
-        assert 'transactions_count' in data
+        assert "result_id" in data
+        assert "user_id" in data
+        assert "csv_profile_id" in data
+        assert "row_count" in data
+        assert "processing_time" in data
+        assert "ml_enabled" in data
+        assert "start_date" in data
+        assert "end_date" in data
+        assert "created_at" in data
+        assert "transactions_count" in data
 
         # Ensure no old fields
-        assert 'data' not in data
-        assert 'metadata' not in data
-        assert 'statistical_metadata' not in data
-        assert 'processing_metadata' not in data
+        assert "data" not in data
+        assert "metadata" not in data
+        assert "statistical_metadata" not in data
+        assert "processing_metadata" not in data
 
-    def test_process_response_metadata_types(
-        self, api_client_with_mock, mock_processing_service, sample_csv_file
-    ):
+    def test_process_response_metadata_types(self, api_client_with_mock, mock_processing_service, sample_csv_file):
         """Verify /processing-results response has correct metadata types."""
         _setup_mock_with_data(mock_processing_service)
         response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
 
         data = response.get_json()
 
         # Verify types
-        assert isinstance(data['result_id'], str)
-        assert isinstance(data['row_count'], int)
-        assert isinstance(data['processing_time'], float)
-        assert isinstance(data['ml_enabled'], bool)
+        assert isinstance(data["result_id"], str)
+        assert isinstance(data["row_count"], int)
+        assert isinstance(data["processing_time"], float)
+        assert isinstance(data["ml_enabled"], bool)
 
 
 # =============================================================================
 # Processing Results Endpoint Contract Tests
 # =============================================================================
+
 
 class TestProcessingResultsEndpoint:
     """Contract tests for GET /api/v2/processing-results/<result_id> endpoint."""
@@ -147,85 +151,82 @@ class TestProcessingResultsEndpoint:
         _setup_mock_with_data(mock_processing_service)
         # First process a file to get a result_id
         process_response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
         process_data = process_response.get_json()
-        result_id = process_data['result_id']
+        result_id = process_data["result_id"]
 
         # Now fetch processing result metadata
-        response = api_client_with_mock.get(f'/api/v2/processing-results/{result_id}')
+        response = api_client_with_mock.get(f"/api/v2/processing-results/{result_id}")
 
         assert response.status_code == 200
         data = response.get_json()
 
         # Verify metadata-only response
-        assert data['result_id'] == result_id
-        assert 'user_id' in data
-        assert 'csv_profile_id' in data
-        assert 'row_count' in data
-        assert 'processing_time' in data
-        assert 'ml_enabled' in data
-        assert 'start_date' in data
-        assert 'end_date' in data
-        assert 'created_at' in data
-        assert 'transactions_url' in data
+        assert data["result_id"] == result_id
+        assert "user_id" in data
+        assert "csv_profile_id" in data
+        assert "row_count" in data
+        assert "processing_time" in data
+        assert "ml_enabled" in data
+        assert "start_date" in data
+        assert "end_date" in data
+        assert "created_at" in data
+        assert "transactions_url" in data
 
         # Verify no transaction data in response
-        assert 'data' not in data
-        assert 'accounts' not in data
-        assert 'statistical_metadata' not in data
+        assert "data" not in data
+        assert "accounts" not in data
+        assert "statistical_metadata" not in data
 
     def test_processing_results_404_for_nonexistent_id(self, api_client_with_mock):
         """Verify /processing-results/<id> returns error for non-existent result_id."""
-        response = api_client_with_mock.get('/api/v2/processing-results/nonexistent-id-12345')
+        response = api_client_with_mock.get("/api/v2/processing-results/nonexistent-id-12345")
         # The endpoint may return 404 or 422 depending on error handling
         assert response.status_code in [404, 422]
 
         # Verify error response structure
         data = response.get_json()
-        assert 'error' in data
+        assert "error" in data
 
 
 # =============================================================================
 # Drilldown Endpoints Contract Tests (Updated to use new /transactions/aggregate endpoint)
 # =============================================================================
 
+
 class TestDrilldownEndpoints:
     """Contract tests for new drilldown endpoints using /transactions/aggregate."""
 
-    def test_aggregate_transactions_by_category(
-        self, api_client_with_mock, mock_processing_service, sample_csv_file
-    ):
+    def test_aggregate_transactions_by_category(self, api_client_with_mock, mock_processing_service, sample_csv_file):
         """Verify /transactions/aggregate returns valid data when grouped by category."""
         _setup_mock_with_data(mock_processing_service)
         # Process and get result_id
         process_response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
         process_data = process_response.get_json()
-        result_id = process_data['result_id']
+        result_id = process_data["result_id"]
 
         # Fetch aggregated transactions grouped by category
-        response = api_client_with_mock.get(
-            f'/api/v2/transactions/aggregate?result_id={result_id}&group_by=category'
-        )
+        response = api_client_with_mock.get(f"/api/v2/transactions/aggregate?result_id={result_id}&group_by=category")
 
         assert response.status_code == 200
         data = response.get_json()
 
         # Verify response structure
-        assert 'result_id' in data
-        assert 'group_by' in data
-        assert data['group_by'] == 'category'
-        assert 'groups' in data
-        assert 'highlights' in data
-        assert 'total_count' in data
+        assert "result_id" in data
+        assert "group_by" in data
+        assert data["group_by"] == "category"
+        assert "groups" in data
+        assert "highlights" in data
+        assert "total_count" in data
 
     def test_aggregate_month_grouping_returns_valid_schema(
         self, api_client_with_mock, mock_processing_service, sample_csv_file
@@ -233,26 +234,24 @@ class TestDrilldownEndpoints:
         """Verify month drilldown grouping returns a valid aggregate response."""
         _setup_mock_with_data(mock_processing_service)
         process_response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
         process_data = process_response.get_json()
-        result_id = process_data['result_id']
+        result_id = process_data["result_id"]
 
-        response = api_client_with_mock.get(
-            f'/api/v2/transactions/aggregate?result_id={result_id}&group_by=month'
-        )
+        response = api_client_with_mock.get(f"/api/v2/transactions/aggregate?result_id={result_id}&group_by=month")
 
         assert response.status_code == 200
         data = response.get_json()
 
-        assert data['result_id'] == result_id
-        assert data['group_by'] == 'month'
-        assert isinstance(data['groups'], dict)
-        assert isinstance(data['highlights'], dict)
-        assert isinstance(data['total_count'], int)
+        assert data["result_id"] == result_id
+        assert data["group_by"] == "month"
+        assert isinstance(data["groups"], dict)
+        assert isinstance(data["highlights"], dict)
+        assert isinstance(data["total_count"], int)
 
     def test_aggregate_category_month_grouping_returns_valid_schema(
         self, api_client_with_mock, mock_processing_service, sample_csv_file
@@ -260,31 +259,32 @@ class TestDrilldownEndpoints:
         """Verify category-month cell grouping returns a valid aggregate response."""
         _setup_mock_with_data(mock_processing_service)
         process_response = api_client_with_mock.post(
-            '/api/v2/processing-results',
-            data={'csv_file': sample_csv_file},
-            content_type='multipart/form-data',
+            "/api/v2/processing-results",
+            data={"csv_file": sample_csv_file},
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
         process_data = process_response.get_json()
-        result_id = process_data['result_id']
+        result_id = process_data["result_id"]
 
         response = api_client_with_mock.get(
-            f'/api/v2/transactions/aggregate?result_id={result_id}&group_by=category_month'
+            f"/api/v2/transactions/aggregate?result_id={result_id}&group_by=category_month"
         )
 
         assert response.status_code == 200
         data = response.get_json()
 
-        assert data['result_id'] == result_id
-        assert data['group_by'] == 'category_month'
-        assert isinstance(data['groups'], dict)
-        assert isinstance(data['highlights'], dict)
-        assert isinstance(data['total_count'], int)
+        assert data["result_id"] == result_id
+        assert data["group_by"] == "category_month"
+        assert isinstance(data["groups"], dict)
+        assert isinstance(data["highlights"], dict)
+        assert isinstance(data["total_count"], int)
 
 
 # =============================================================================
 # Error Response Contract Tests
 # =============================================================================
+
 
 class TestErrorResponses:
     """Contract tests for error responses."""
@@ -292,46 +292,47 @@ class TestErrorResponses:
     def test_missing_file_returns_error_response(self, api_client_with_mock):
         """Verify missing file error returns the canonical error shape."""
         response = api_client_with_mock.post(
-            '/api/v2/processing-results',
+            "/api/v2/processing-results",
             data={},  # No csv_file
-            content_type='multipart/form-data',
+            content_type="multipart/form-data",
             headers=CSRF_HEADERS,
         )
 
         assert response.status_code == 400
         data = response.get_json()
 
-        assert 'error' in data
-        assert len(data['error']) > 0
+        assert "error" in data
+        assert len(data["error"]) > 0
 
     def test_nonexistent_result_returns_error_response(self, api_client_with_mock):
         """Verify non-existent result error returns an error response."""
-        response = api_client_with_mock.get('/api/v2/processing-results/nonexistent-id-12345')
+        response = api_client_with_mock.get("/api/v2/processing-results/nonexistent-id-12345")
 
         assert response.status_code == 404
         data = response.get_json()
 
-        assert 'error' in data
-        assert len(data['error']) > 0
+        assert "error" in data
+        assert len(data["error"]) > 0
 
     def test_invalid_recalculate_payload_returns_error_response(self, api_client_with_mock):
         """Verify invalid recalculate payload returns valid ErrorResponse format."""
         response = api_client_with_mock.post(
-            '/api/v2/recalculate-statistics',
-            json={'direction': 'invalid'},  # Invalid direction
-            headers={'X-CSRF-Token': 'test_csrf_token'},
+            "/api/v2/recalculate-statistics",
+            json={"direction": "invalid"},  # Invalid direction
+            headers={"X-CSRF-Token": "test_csrf_token"},
         )
 
         assert response.status_code == 400
         data = response.get_json()
 
-        assert 'error' in data
-        assert len(data['error']) > 0
+        assert "error" in data
+        assert len(data["error"]) > 0
 
 
 # =============================================================================
 # Pydantic Model Validation Tests
 # =============================================================================
+
 
 class TestPydanticModelValidation:
     """Tests to verify Pydantic models properly validate response structures."""
@@ -342,18 +343,18 @@ class TestPydanticModelValidation:
 
         # Valid data should pass
         valid_data = {
-            'data': [],
-            'metadata': {
-                'result_id': 'test-id',
-                'row_count': 0,
-                'processing_time': 0.0,
-                'ml_enabled': False,
-            }
+            "data": [],
+            "metadata": {
+                "result_id": "test-id",
+                "row_count": 0,
+                "processing_time": 0.0,
+                "ml_enabled": False,
+            },
         }
         DetailedResponse.model_validate(valid_data)
 
         # Missing required fields should fail
-        invalid_data = {'data': []}  # Missing metadata
+        invalid_data = {"data": []}  # Missing metadata
         with pytest.raises(ValidationError):
             DetailedResponse.model_validate(invalid_data)
 
@@ -361,16 +362,11 @@ class TestPydanticModelValidation:
         """Verify ResultsApiResponse has correct field structure."""
         from pydantic import ValidationError
 
-        valid_data = {
-            'result_id': 'test-id',
-            'accounts': [],
-            'highlights': {},
-            'drilldown_urls_by_account': {}
-        }
+        valid_data = {"result_id": "test-id", "accounts": [], "highlights": {}, "drilldown_urls_by_account": {}}
         ResultsApiResponse.model_validate(valid_data)
 
         # Missing required fields should fail
-        invalid_data = {'result_id': 'test-id'}  # Missing accounts
+        invalid_data = {"result_id": "test-id"}  # Missing accounts
         with pytest.raises(ValidationError):
             ResultsApiResponse.model_validate(invalid_data)
 
@@ -379,16 +375,16 @@ class TestPydanticModelValidation:
         from pydantic import ValidationError
 
         valid_data = {
-            'status': 'success',
-            'result_id': 'test-id',
-            'highlights': {},
-            'algorithms': [],
-            'direction': 'columns'
+            "status": "success",
+            "result_id": "test-id",
+            "highlights": {},
+            "algorithms": [],
+            "direction": "columns",
         }
         RecalculateApiResponse.model_validate(valid_data)
 
         # Missing required fields should fail
-        invalid_data = {'status': 'success'}  # Missing other fields
+        invalid_data = {"status": "success"}  # Missing other fields
         with pytest.raises(ValidationError):
             RecalculateApiResponse.model_validate(invalid_data)
 
@@ -396,13 +392,10 @@ class TestPydanticModelValidation:
         """Verify ErrorResponse has correct field structure."""
         from pydantic import ValidationError
 
-        valid_data = {
-            'code': 400,
-            'message': 'Test error'
-        }
+        valid_data = {"code": 400, "message": "Test error"}
         ErrorResponse.model_validate(valid_data)
 
         # Missing required fields should fail
-        invalid_data = {'code': 400}  # Missing message
+        invalid_data = {"code": 400}  # Missing message
         with pytest.raises(ValidationError):
             ErrorResponse.model_validate(invalid_data)

@@ -1,17 +1,11 @@
 import pytest
 import yaml
-from whatsthedamage.config.config import load_config, AppConfig, AppArgs
+
+from whatsthedamage.config.config import AppArgs, AppConfig, load_config
 
 
 def test_load_config_valid_file(tmp_path):
-    config_data = {
-        "enricher_pattern_sets": {
-            "type": {
-                "subpattern1": ["value1", "value2"]
-            },
-            "partner": {}
-        }
-    }
+    config_data = {"enricher_pattern_sets": {"type": {"subpattern1": ["value1", "value2"]}, "partner": {}}}
     config_file = tmp_path / "config.yml"
     config_file.write_text(yaml.dump(config_data))
 

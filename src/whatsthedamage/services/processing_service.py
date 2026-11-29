@@ -6,20 +6,22 @@ isolating them from file I/O and configuration details.
 
 Controllers are responsible for saving uploaded files to disk and passing file paths.
 """
-from typing import Dict, Optional
+
 import time
 import uuid
-from whatsthedamage.config.config import AppArgs, AppContext, CsvConfig
-from whatsthedamage.models.domain.csv_processor import CSVProcessor
-from whatsthedamage.services.configuration_service import ConfigurationService, ConfigLoadResult
-from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
-from whatsthedamage.services.csv_profile_service import CsvProfileService
-from whatsthedamage.models.domain.dt_models import StatisticalMetadata, ProcessingResponse
-from whatsthedamage.models.domain.account import Account
+
+from whatsthedamage.config.config import AppArgs, AppContext
 from whatsthedamage.models.api.common import ProcessingMetadata
+from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.csv_processor import CSVProcessor
+from whatsthedamage.models.domain.dt_models import ProcessingResponse, StatisticalMetadata
+from whatsthedamage.services.configuration_service import ConfigLoadResult, ConfigurationService
+from whatsthedamage.services.csv_profile_service import CsvProfileService
+from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
 
 class ProcessingService:
     """Service for processing CSV transaction files.
@@ -32,9 +34,9 @@ class ProcessingService:
 
     def __init__(
         self,
-        configuration_service: Optional[ConfigurationService] = None,
-        statistical_analysis_service: Optional[StatisticalAnalysisService] = None,
-        csv_profile_service: Optional[CsvProfileService] = None
+        configuration_service: ConfigurationService | None = None,
+        statistical_analysis_service: StatisticalAnalysisService | None = None,
+        csv_profile_service: CsvProfileService | None = None,
     ) -> None:
         """Initialize the processing service.
 
@@ -61,7 +63,7 @@ class ProcessingService:
         category_filter: str | None = None,
         verbose: bool = False,
         training_data: bool = False,
-        csv_profile_id: str | None = None
+        csv_profile_id: str | None = None,
     ) -> ProcessingResponse:
         """Process CSV file and return detailed transaction data.
 
@@ -88,7 +90,10 @@ class ProcessingService:
         """
         start_time = time.time()
         logger.info(f"Starting CSV processing: {csv_file_path}")
-        logger.debug(f"Processing parameters: ml_enabled={ml_enabled}, category_filter={category_filter}, csv_profile_id={csv_profile_id}")
+        logger.debug(
+            f"Processing parameters: ml_enabled={ml_enabled}, category_filter={category_filter}, "
+            f"csv_profile_id={csv_profile_id}"
+        )
 
         # Build arguments for CSVProcessor
         args = self._build_args(
@@ -99,7 +104,7 @@ class ProcessingService:
             ml_enabled=ml_enabled,
             category_filter=category_filter,
             verbose=verbose,
-            training_data=training_data
+            training_data=training_data,
         )
 
         # Load config using ConfigurationService
@@ -114,21 +119,15 @@ class ProcessingService:
                 raise ValueError(error_msg)
             # Get csv_config from profile since config file no longer has csv key
             try:
-                csv_config = self._csv_profile_service.get_csv_config_from_profile(
-                    profile_id=csv_profile_id
-                )
+                csv_config = self._csv_profile_service.get_csv_config_from_profile(profile_id=csv_profile_id)
             except ValueError as e:
                 error_msg = f"CSV profile error: {e}"
                 logger.error(error_msg)
                 raise ValueError(error_msg)
         else:
             try:
-                config = self._csv_profile_service.create_config_from_profile(
-                    profile_id=csv_profile_id
-                )
-                csv_config = self._csv_profile_service.get_csv_config_from_profile(
-                    profile_id=csv_profile_id
-                )
+                config = self._csv_profile_service.create_config_from_profile(profile_id=csv_profile_id)
+                csv_config = self._csv_profile_service.get_csv_config_from_profile(profile_id=csv_profile_id)
             except ValueError as e:
                 error_msg = f"CSV profile error: {e}"
                 logger.error(error_msg)
@@ -141,7 +140,7 @@ class ProcessingService:
         processor = CSVProcessor(context)
         datatables_responses = processor.process()
         # Only log account count if not a Mock object (for testing)
-        if hasattr(datatables_responses, '__len__'):
+        if hasattr(datatables_responses, "__len__"):
             logger.info(f"Completed row processing for {len(datatables_responses)} accounts")
         else:
             logger.info("Completed row processing")
@@ -153,7 +152,7 @@ class ProcessingService:
         processing_time = time.time() - start_time
 
         # Get row count from cached rows to avoid re-reading CSV
-        row_count = len(processor._rows) if hasattr(processor._rows, '__len__') else 0
+        row_count = len(processor._rows) if hasattr(processor._rows, "__len__") else 0
 
         # Build date_range dictionary if dates are provided
         date_range = None
@@ -166,7 +165,7 @@ class ProcessingService:
 
         logger.info(f"Completed processing {row_count} rows in {processing_time:.2f} seconds")
         # Only log account count if not a Mock object (for testing)
-        if hasattr(datatables_responses, '__len__'):
+        if hasattr(datatables_responses, "__len__"):
             logger.debug(f"Processing result: {len(datatables_responses)} accounts, ml_enabled={ml_enabled}")
         else:
             logger.debug(f"Processing result: ml_enabled={ml_enabled}")
@@ -182,9 +181,9 @@ class ProcessingService:
                 row_count=row_count,
                 ml_enabled=ml_enabled,
                 result_id=generated_result_id,  # Include result_id in metadata
-                date_range=date_range
+                date_range=date_range,
             ),
-            statistical_metadata=statistical_metadata
+            statistical_metadata=statistical_metadata,
         )
 
     def _build_args(
@@ -196,7 +195,7 @@ class ProcessingService:
         ml_enabled: bool = False,
         category_filter: str | None = None,
         verbose: bool = False,
-        training_data: bool = False
+        training_data: bool = False,
     ) -> AppArgs:
         """Build AppArgs from service parameters.
 
@@ -214,20 +213,20 @@ class ProcessingService:
         """
         return AppArgs(
             filename=filename,
-            config=config or '',
+            config=config or "",
             start_date=start_date,
             end_date=end_date,
-            category_id='category_id',  # Default categorization attribute
+            category_id="category_id",  # Default categorization attribute
             filter=category_filter,
             output=None,
-            output_format='json',
+            output_format="json",
             verbose=verbose,
             nowrap=False,
             training_data=training_data,
-            ml=ml_enabled
+            ml=ml_enabled,
         )
 
-    def _compute_statistical_metadata(self, account_responses: Dict[str, Account]) -> StatisticalMetadata:
+    def _compute_statistical_metadata(self, account_responses: dict[str, Account]) -> StatisticalMetadata:
         """Compute statistical metadata including highlights for the given responses.
 
         Args:

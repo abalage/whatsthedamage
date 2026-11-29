@@ -5,15 +5,17 @@ All handlers produce the canonical API error shape: a JSON body with
 an ``error`` message (plus ``details`` for validation errors). The
 exception text of unexpected errors is never exposed.
 """
-from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
+
 from pydantic import ValidationError
+from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
+
 from whatsthedamage.api.error_handlers import (
     handle_bad_request,
     handle_file_not_found,
+    handle_generic_exception,
+    handle_request_entity_too_large,
     handle_validation_error,
     handle_value_error,
-    handle_request_entity_too_large,
-    handle_generic_exception
 )
 
 
@@ -25,7 +27,7 @@ def test_handle_bad_request(client):
 
         assert status_code == 400
         data = response.get_json()
-        assert "Invalid data" in data['error']
+        assert "Invalid data" in data["error"]
 
 
 def test_handle_file_not_found(client):
@@ -36,7 +38,7 @@ def test_handle_file_not_found(client):
 
         assert status_code == 400
         data = response.get_json()
-        assert data['error'] == "File not found"
+        assert data["error"] == "File not found"
 
 
 def test_handle_validation_error(client):
@@ -54,8 +56,8 @@ def test_handle_validation_error(client):
 
             assert status_code == 400
             data = response.get_json()
-            assert data['error'] == "Validation Error"
-            assert len(data['details']) > 0
+            assert data["error"] == "Validation Error"
+            assert len(data["details"]) > 0
 
 
 def test_handle_value_error(client):
@@ -66,7 +68,7 @@ def test_handle_value_error(client):
 
         assert status_code == 422
         data = response.get_json()
-        assert "CSV file is empty" in data['error']
+        assert "CSV file is empty" in data["error"]
 
 
 def test_handle_request_entity_too_large(client):
@@ -77,7 +79,7 @@ def test_handle_request_entity_too_large(client):
 
         assert status_code == 413
         data = response.get_json()
-        assert "File too large" in data['error']
+        assert "File too large" in data["error"]
 
 
 def test_handle_generic_exception(client):
@@ -88,5 +90,5 @@ def test_handle_generic_exception(client):
 
         assert status_code == 500
         data = response.get_json()
-        assert data['error'] == "Internal Server Error"
-        assert "Something went wrong" not in data['error']
+        assert data["error"] == "Internal Server Error"
+        assert "Something went wrong" not in data["error"]

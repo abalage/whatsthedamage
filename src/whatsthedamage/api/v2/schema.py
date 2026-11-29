@@ -4,10 +4,11 @@ This module defines the OpenAPI specification for the v2 API endpoints.
 V2 API provides transaction-level data for authenticated users, with
 processing results, transaction CRUD, corrections, and statistics.
 """
-from typing import Any
+
+from collections.abc import Collection
 
 
-def _ref(name: str) -> dict[str, Any]:
+def _ref(name: str) -> dict[str, object]:
     """Build a schema reference for a named component.
 
     Args:
@@ -19,7 +20,7 @@ def _ref(name: str) -> dict[str, Any]:
     return {"$ref": f"#/components/schemas/{name}"}
 
 
-def _json_content(schema: dict[str, Any]) -> dict[str, Any]:
+def _json_content(schema: dict[str, object]) -> dict[str, object]:
     """Build an application/json content block.
 
     Args:
@@ -28,14 +29,10 @@ def _json_content(schema: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Content mapping for an OpenAPI response or requestBody.
     """
-    return {
-        "content": {
-            "application/json": {"schema": schema}
-        }
-    }
+    return {"content": {"application/json": {"schema": schema}}}
 
 
-def _ok(desc: str, schema: dict[str, Any]) -> dict[str, Any]:
+def _ok(desc: str, schema: dict[str, object]) -> dict[str, object]:
     """Build a success response with a JSON schema.
 
     Args:
@@ -45,12 +42,12 @@ def _ok(desc: str, schema: dict[str, Any]) -> dict[str, Any]:
     Returns:
         OpenAPI response object.
     """
-    response: dict[str, Any] = {"description": desc}
+    response: dict[str, object] = {"description": desc}
     response.update(_json_content(schema))
     return response
 
 
-def _error(desc: str) -> dict[str, Any]:
+def _error(desc: str) -> dict[str, object]:
     """Build an error response referencing the ErrorResponse schema.
 
     Args:
@@ -62,7 +59,7 @@ def _error(desc: str) -> dict[str, Any]:
     return _ok(desc, _ref("ErrorResponse"))
 
 
-def _errors(**descriptions: str) -> dict[str, Any]:
+def _errors(**descriptions: str) -> dict[Collection[str], dict[str, object]]:
     """Build error responses keyed by HTTP status code.
 
     Args:
@@ -71,9 +68,7 @@ def _errors(**descriptions: str) -> dict[str, Any]:
     Returns:
         OpenAPI responses mapping.
     """
-    return {
-        code: _error(desc) for code, desc in descriptions.items()
-    }
+    return {code: _error(desc) for code, desc in descriptions.items()}
 
 
 def _param(
@@ -82,8 +77,8 @@ def _param(
     desc: str,
     param_type: str = "string",
     required: bool = False,
-    **extra: Any,
-) -> dict[str, Any]:
+    **extra: object,
+) -> dict[str, object]:
     """Build an OpenAPI parameter object.
 
     Args:
@@ -97,7 +92,7 @@ def _param(
     Returns:
         OpenAPI parameter object.
     """
-    schema: dict[str, Any] = {"type": param_type}
+    schema: dict[str, object] = {"type": param_type}
     schema.update(extra)
     return {
         "name": name,
@@ -108,7 +103,7 @@ def _param(
     }
 
 
-def _body(schema_name: str, required: bool = True) -> dict[str, Any]:
+def _body(schema_name: str, required: bool = True) -> dict[str, object]:
     """Build a JSON request body referencing a component schema.
 
     Args:
@@ -118,12 +113,12 @@ def _body(schema_name: str, required: bool = True) -> dict[str, Any]:
     Returns:
         OpenAPI requestBody object.
     """
-    body: dict[str, Any] = {"required": required}
+    body: dict[str, object] = {"required": required}
     body.update(_json_content(_ref(schema_name)))
     return body
 
 
-def _security() -> list[dict[str, Any]]:
+def _security() -> list[dict[str, object]]:
     """Build the cookie authentication security requirement.
 
     Returns:
@@ -132,7 +127,7 @@ def _security() -> list[dict[str, Any]]:
     return [{"cookieAuth": []}]
 
 
-def get_openapi_schema() -> dict[str, Any]:
+def get_openapi_schema() -> dict[str, object]:
     """Generate OpenAPI 3.0 schema for v2 API.
 
     Returns:
@@ -151,46 +146,19 @@ def get_openapi_schema() -> dict[str, Any]:
                 "authenticated user."
             ),
             "version": "2.0.0",
-            "contact": {
-                "name": "whatsthedamage",
-                "url": "https://github.com/abalage/whatsthedamage"
-            },
-            "license": {
-                "name": "GPLv3",
-                "url": "https://www.gnu.org/licenses/gpl-3.0.html"
-            }
+            "contact": {"name": "whatsthedamage", "url": "https://github.com/abalage/whatsthedamage"},
+            "license": {"name": "GPLv3", "url": "https://www.gnu.org/licenses/gpl-3.0.html"},
         },
-        "servers": [
-            {
-                "url": "/api/v2",
-                "description": "V2 API base path"
-            }
-        ],
+        "servers": [{"url": "/api/v2", "description": "V2 API base path"}],
         "tags": [
-            {"name": "Authentication", "description": (
-                "User registration, login, logout, and password reset"
-            )},
-            {"name": "Processing Results", "description": (
-                "CSV import and processing result metadata"
-            )},
-            {"name": "Transactions", "description": (
-                "Transaction entity CRUD, listing, and aggregation"
-            )},
-            {"name": "Corrections", "description": (
-                "User transaction corrections"
-            )},
-            {"name": "Statistics", "description": (
-                "Statistical highlight calculation"
-            )},
-            {"name": "Categories", "description": (
-                "Category definitions"
-            )},
-            {"name": "CSV Profiles", "description": (
-                "CSV bank-format profile definitions"
-            )},
-            {"name": "Documentation", "description": (
-                "API documentation"
-            )},
+            {"name": "Authentication", "description": ("User registration, login, logout, and password reset")},
+            {"name": "Processing Results", "description": ("CSV import and processing result metadata")},
+            {"name": "Transactions", "description": ("Transaction entity CRUD, listing, and aggregation")},
+            {"name": "Corrections", "description": ("User transaction corrections")},
+            {"name": "Statistics", "description": ("Statistical highlight calculation")},
+            {"name": "Categories", "description": ("Category definitions")},
+            {"name": "CSV Profiles", "description": ("CSV bank-format profile definitions")},
+            {"name": "Documentation", "description": ("API documentation")},
         ],
         "paths": {
             "/auth/register": {
@@ -211,10 +179,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "requestBody": _body("RegisterRequest"),
                     "responses": {
-                        "201": _ok(
-                            "Pending registration created",
-                            _ref("PendingRegistrationResponse")
-                        ),
+                        "201": _ok("Pending registration created", _ref("PendingRegistrationResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
@@ -242,16 +207,11 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "requestBody": _body("RegisterConfirmRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Registration confirmed, session created",
-                            _ref("RegisterConfirmResponse")
-                        ),
+                        "200": _ok("Registration confirmed, session created", _ref("RegisterConfirmResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
-                                "401": "Invalid, expired, or already-used "
-                                       "pending token, or recovery code "
-                                       "mismatch",
+                                "401": "Invalid, expired, or already-used pending token, or recovery code mismatch",
                                 "429": "Registration rate limit exceeded",
                             }
                         ),
@@ -260,8 +220,7 @@ def get_openapi_schema() -> dict[str, Any]:
             },
             "/auth/login": {
                 "post": {
-                    "summary": "Authenticate a user and create a "
-                               "session",
+                    "summary": "Authenticate a user and create a session",
                     "description": (
                         "Verifies credentials and creates a session "
                         "token cookie. Rate limited to 5 attempts "
@@ -272,10 +231,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "requestBody": _body("LoginRequest"),
                     "responses": {
-                        "200": _ok(
-                            "User logged in",
-                            _ref("LoginResponse")
-                        ),
+                        "200": _ok("User logged in", _ref("LoginResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
@@ -290,18 +246,13 @@ def get_openapi_schema() -> dict[str, Any]:
                 "post": {
                     "summary": "Log out the current user",
                     "description": (
-                        "Revokes the current session and clears the "
-                        "session cookie. Requires the X-CSRF-Token "
-                        "header."
+                        "Revokes the current session and clears the session cookie. Requires the X-CSRF-Token header."
                     ),
                     "operationId": "logout",
                     "tags": ["Authentication"],
                     "security": _security(),
                     "responses": {
-                        "200": _ok(
-                            "User logged out",
-                            _ref("MessageResponse")
-                        ),
+                        "200": _ok("User logged out", _ref("MessageResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
@@ -323,10 +274,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "security": _security(),
                     "responses": {
-                        "200": _ok(
-                            "Current user information",
-                            _ref("MeResponse")
-                        ),
+                        "200": _ok("Current user information", _ref("MeResponse")),
                         **_errors(**{"401": "Not authenticated"}),
                     },
                 },
@@ -345,10 +293,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": _body("UpdateMeRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Updated user information",
-                            _ref("UpdateMeResponse")
-                        ),
+                        "200": _ok("Updated user information", _ref("UpdateMeResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
@@ -359,7 +304,7 @@ def get_openapi_schema() -> dict[str, Any]:
                             }
                         ),
                     },
-                }
+                },
             },
             "/auth/me/password": {
                 "put": {
@@ -375,10 +320,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": _body("ChangePasswordRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Password changed",
-                            _ref("MessageResponse")
-                        ),
+                        "200": _ok("Password changed", _ref("MessageResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
@@ -392,8 +334,7 @@ def get_openapi_schema() -> dict[str, Any]:
             },
             "/auth/me/recovery-code": {
                 "post": {
-                    "summary": "Regenerate the current user's recovery "
-                               "code",
+                    "summary": "Regenerate the current user's recovery code",
                     "description": (
                         "Verifies the current password, generates a "
                         "new recovery code (invalidating the old one), "
@@ -408,15 +349,11 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": _body("RegenerateRecoveryCodeRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Recovery code regenerated",
-                            _ref("RegenerateRecoveryCodeResponse")
-                        ),
+                        "200": _ok("Recovery code regenerated", _ref("RegenerateRecoveryCodeResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
-                                "401": "Not authenticated or invalid "
-                                       "password",
+                                "401": "Not authenticated or invalid password",
                                 "403": "Invalid or missing CSRF token",
                                 "429": "Too many regeneration attempts",
                             }
@@ -426,8 +363,7 @@ def get_openapi_schema() -> dict[str, Any]:
             },
             "/auth/me/export": {
                 "get": {
-                    "summary": "Export all personal data of the "
-                               "current user",
+                    "summary": "Export all personal data of the current user",
                     "description": (
                         "Returns a JSON document containing the "
                         "user's account data, processing results, "
@@ -439,10 +375,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "security": _security(),
                     "responses": {
-                        "200": _ok(
-                            "Data export",
-                            _ref("DataExportResponse")
-                        ),
+                        "200": _ok("Data export", _ref("DataExportResponse")),
                         **_errors(**{"401": "Not authenticated"}),
                     },
                 }
@@ -461,15 +394,11 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "requestBody": _body("ResetPasswordRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Password reset",
-                            _ref("ResetPasswordResponse")
-                        ),
+                        "200": _ok("Password reset", _ref("ResetPasswordResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
-                                "401": "Invalid username or recovery "
-                                       "code",
+                                "401": "Invalid username or recovery code",
                                 "422": "Password too weak",
                                 "429": "Too many attempts",
                             }
@@ -491,18 +420,14 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Authentication"],
                     "security": _security(),
                     "responses": {
-                        "200": _ok(
-                            "CSRF token cookie set",
-                            {"type": "object", "properties": {}}
-                        ),
+                        "200": _ok("CSRF token cookie set", {"type": "object", "properties": {}}),
                         **_errors(**{"401": "Not authenticated"}),
                     },
                 }
             },
             "/auth/account": {
                 "delete": {
-                    "summary": "Schedule deletion of the current "
-                               "account",
+                    "summary": "Schedule deletion of the current account",
                     "description": (
                         "Verifies the current password, schedules the "
                         "account deletion after the grace period "
@@ -519,15 +444,11 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": _body("AccountDeletionRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Account deletion scheduled",
-                            _ref("AccountDeletionResponse")
-                        ),
+                        "200": _ok("Account deletion scheduled", _ref("AccountDeletionResponse")),
                         **_errors(
                             **{
                                 "400": "Validation error",
-                                "401": "Not authenticated or invalid "
-                                      "password",
+                                "401": "Not authenticated or invalid password",
                                 "403": "Invalid or missing CSRF token",
                             }
                         ),
@@ -548,24 +469,16 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": {
                         "required": True,
-                        "content": {
-                            "multipart/form-data": {
-                                "schema": _ref("ProcessingRequest")
-                            }
-                        },
+                        "content": {"multipart/form-data": {"schema": _ref("ProcessingRequest")}},
                     },
                     "responses": {
-                        "201": _ok(
-                            "Processing result created",
-                            _ref("ProcessingResultCreated")
-                        ),
+                        "201": _ok("Processing result created", _ref("ProcessingResultCreated")),
                         **_errors(
                             **{
                                 "400": "Bad request",
                                 "401": "Not authenticated",
                                 "409": "Duplicate transaction",
-                                "422": "CSV parsing or validation "
-                                       "error",
+                                "422": "CSV parsing or validation error",
                                 "500": "Server error",
                             }
                         ),
@@ -573,34 +486,21 @@ def get_openapi_schema() -> dict[str, Any]:
                 },
                 "get": {
                     "summary": "List transaction processing results",
-                    "description": (
-                        "Returns a paginated list of the authenticated "
-                        "user's processing results."
-                    ),
+                    "description": ("Returns a paginated list of the authenticated user's processing results."),
                     "operationId": "listProcessingResults",
                     "tags": ["Processing Results"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "limit", "query",
-                            "Maximum number of results to return",
-                            "integer", default=100
-                        ),
-                        _param(
-                            "offset", "query",
-                            "Pagination offset",
-                            "integer", default=0
-                        ),
+                        _param("limit", "query", "Maximum number of results to return", "integer", default=100),
+                        _param("offset", "query", "Pagination offset", "integer", default=0),
                     ],
                     "responses": {
                         "200": _ok(
                             "List of processing results",
                             {
                                 "type": "array",
-                                "items": _ref(
-                                    "ProcessingResultListItem"
-                                ),
-                            }
+                                "items": _ref("ProcessingResultListItem"),
+                            },
                         ),
                         **_errors(
                             **{
@@ -609,7 +509,7 @@ def get_openapi_schema() -> dict[str, Any]:
                             }
                         ),
                     },
-                }
+                },
             },
             "/processing-results/{result_id}": {
                 "get": {
@@ -623,22 +523,14 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Processing Results"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "result_id", "path",
-                            "UUID of the processing result",
-                            required=True
-                        ),
+                        _param("result_id", "path", "UUID of the processing result", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Processing result metadata",
-                            _ref("ProcessingResultMetadata")
-                        ),
+                        "200": _ok("Processing result metadata", _ref("ProcessingResultMetadata")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
-                                "403": "Result belongs to another "
-                                       "user",
+                                "403": "Result belongs to another user",
                                 "404": "Processing result not found",
                                 "500": "Server error",
                             }
@@ -650,91 +542,41 @@ def get_openapi_schema() -> dict[str, Any]:
                 "get": {
                     "summary": "List transactions",
                     "description": (
-                        "Returns a paginated, filterable list of the "
-                        "authenticated user's Transaction entities."
+                        "Returns a paginated, filterable list of the authenticated user's Transaction entities."
                     ),
                     "operationId": "listTransactions",
                     "tags": ["Transactions"],
                     "security": _security(),
                     "parameters": [
+                        _param("limit", "query", "Maximum number of transactions to return", "integer", default=100),
+                        _param("offset", "query", "Pagination offset", "integer", default=0),
+                        _param("start_date", "query", "Filter by start date (YYYY-MM-DD)", format="date"),
+                        _param("end_date", "query", "Filter by end date (YYYY-MM-DD)", format="date"),
+                        _param("category_id", "query", "Filter by category ID"),
+                        _param("account", "query", "Filter by account"),
+                        _param("partner", "query", "Filter by partner name (searches original_partner and partner)"),
+                        _param("transaction_type", "query", "Filter by transaction type (debit/credit)"),
+                        _param("month", "query", "Filter by month (YYYY-MM)"),
+                        _param("min_amount", "query", "Filter by minimum amount", "number"),
+                        _param("max_amount", "query", "Filter by maximum amount", "number"),
+                        _param("result_id", "query", "Filter by processing result"),
                         _param(
-                            "limit", "query",
-                            "Maximum number of transactions to "
-                            "return",
-                            "integer", default=100
-                        ),
-                        _param(
-                            "offset", "query",
-                            "Pagination offset",
-                            "integer", default=0
-                        ),
-                        _param(
-                            "start_date", "query",
-                            "Filter by start date (YYYY-MM-DD)",
-                            format="date"
-                        ),
-                        _param(
-                            "end_date", "query",
-                            "Filter by end date (YYYY-MM-DD)",
-                            format="date"
-                        ),
-                        _param(
-                            "category_id", "query",
-                            "Filter by category ID"
-                        ),
-                        _param(
-                            "account", "query",
-                            "Filter by account"
-                        ),
-                        _param(
-                            "partner", "query",
-                            "Filter by partner name (searches "
-                            "original_partner and partner)"
-                        ),
-                        _param(
-                            "transaction_type", "query",
-                            "Filter by transaction type "
-                            "(debit/credit)"
-                        ),
-                        _param(
-                            "month", "query",
-                            "Filter by month (YYYY-MM)"
-                        ),
-                        _param(
-                            "min_amount", "query",
-                            "Filter by minimum amount",
-                            "number"
-                        ),
-                        _param(
-                            "max_amount", "query",
-                            "Filter by maximum amount",
-                            "number"
-                        ),
-                        _param(
-                            "result_id", "query",
-                            "Filter by processing result"
-                        ),
-                        _param(
-                            "sort_by", "query",
+                            "sort_by",
+                            "query",
                             "Field to sort by",
                             default="date",
                             enum=[
-                                "date", "amount", "partner",
-                                "account", "category",
-                            ]
+                                "date",
+                                "amount",
+                                "partner",
+                                "account",
+                                "category",
+                            ],
                         ),
-                        _param(
-                            "sort_order", "query",
-                            "Sort order",
-                            default="desc",
-                            enum=["asc", "desc"]
-                        ),
+                        _param("sort_order", "query", "Sort order", default="desc", enum=["asc", "desc"]),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Paginated list of transactions",
-                            _ref("ListTransactionsResponse")
-                        ),
+                        "200": _ok("Paginated list of transactions", _ref("ListTransactionsResponse")),
                         **_errors(
                             **{
                                 "400": "Invalid query parameters",
@@ -758,10 +600,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": _body("CreateTransactionRequest"),
                     "responses": {
-                        "201": _ok(
-                            "Transaction created",
-                            _ref("TransactionApiResponse")
-                        ),
+                        "201": _ok("Transaction created", _ref("TransactionApiResponse")),
                         **_errors(
                             **{
                                 "400": "Bad request",
@@ -771,35 +610,24 @@ def get_openapi_schema() -> dict[str, Any]:
                             }
                         ),
                     },
-                }
+                },
             },
             "/transactions/{transaction_id}": {
                 "get": {
                     "summary": "Get a transaction",
-                    "description": (
-                        "Returns a single Transaction entity owned "
-                        "by the authenticated user."
-                    ),
+                    "description": ("Returns a single Transaction entity owned by the authenticated user."),
                     "operationId": "getTransaction",
                     "tags": ["Transactions"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "transaction_id", "path",
-                            "Transaction identifier",
-                            "integer", required=True
-                        ),
+                        _param("transaction_id", "path", "Transaction identifier", "integer", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Transaction entity",
-                            _ref("TransactionApiResponse")
-                        ),
+                        "200": _ok("Transaction entity", _ref("TransactionApiResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
-                                "403": "Transaction belongs to "
-                                       "another user",
+                                "403": "Transaction belongs to another user",
                                 "404": "Transaction not found",
                                 "500": "Server error",
                             }
@@ -822,24 +650,16 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Transactions"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "transaction_id", "path",
-                            "Transaction identifier",
-                            "integer", required=True
-                        ),
+                        _param("transaction_id", "path", "Transaction identifier", "integer", required=True),
                     ],
                     "requestBody": _body("UpdateTransactionRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Transaction updated",
-                            _ref("TransactionApiResponse")
-                        ),
+                        "200": _ok("Transaction updated", _ref("TransactionApiResponse")),
                         **_errors(
                             **{
                                 "400": "Bad request",
                                 "401": "Not authenticated",
-                                "403": "Transaction belongs to "
-                                       "another user",
+                                "403": "Transaction belongs to another user",
                                 "404": "Transaction not found",
                                 "500": "Server error",
                             }
@@ -857,28 +677,20 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Transactions"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "transaction_id", "path",
-                            "Transaction identifier",
-                            "integer", required=True
-                        ),
+                        _param("transaction_id", "path", "Transaction identifier", "integer", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Transaction deleted",
-                            _ref("MessageResponse")
-                        ),
+                        "200": _ok("Transaction deleted", _ref("MessageResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
-                                "403": "Transaction belongs to "
-                                       "another user",
+                                "403": "Transaction belongs to another user",
                                 "404": "Transaction not found",
                                 "500": "Server error",
                             }
                         ),
                     },
-                }
+                },
             },
             "/transactions/{transaction_id}/undo": {
                 "post": {
@@ -898,22 +710,14 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Transactions"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "transaction_id", "path",
-                            "Transaction identifier",
-                            "integer", required=True
-                        ),
+                        _param("transaction_id", "path", "Transaction identifier", "integer", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Transaction restored",
-                            _ref("TransactionApiResponse")
-                        ),
+                        "200": _ok("Transaction restored", _ref("TransactionApiResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
-                                "403": "Transaction belongs to "
-                                       "another user",
+                                "403": "Transaction belongs to another user",
                                 "404": "Transaction not found",
                                 "500": "Server error",
                             }
@@ -937,47 +741,28 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "parameters": [
                         _param(
-                            "group_by", "query",
+                            "group_by",
+                            "query",
                             "How to group results",
                             required=True,
                             enum=[
-                                "category", "month",
-                                "account", "category_month",
-                            ]
+                                "category",
+                                "month",
+                                "account",
+                                "category_month",
+                            ],
                         ),
+                        _param("result_id", "query", "Filter by processing result"),
+                        _param("account", "query", "Filter by account"),
+                        _param("category_id", "query", "Filter by category"),
+                        _param("month", "query", "Filter by month (YYYY-MM)"),
+                        _param("algorithms", "query", "Comma-separated algorithm names (default: iqr,pareto)"),
                         _param(
-                            "result_id", "query",
-                            "Filter by processing result"
-                        ),
-                        _param(
-                            "account", "query",
-                            "Filter by account"
-                        ),
-                        _param(
-                            "category_id", "query",
-                            "Filter by category"
-                        ),
-                        _param(
-                            "month", "query",
-                            "Filter by month (YYYY-MM)"
-                        ),
-                        _param(
-                            "algorithms", "query",
-                            "Comma-separated algorithm names "
-                            "(default: iqr,pareto)"
-                        ),
-                        _param(
-                            "direction", "query",
-                            "Analysis direction",
-                            default="columns",
-                            enum=["columns", "rows"]
+                            "direction", "query", "Analysis direction", default="columns", enum=["columns", "rows"]
                         ),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Aggregated transaction data",
-                            _ref("AggregatedTransactionsResponse")
-                        ),
+                        "200": _ok("Aggregated transaction data", _ref("AggregatedTransactionsResponse")),
                         **_errors(
                             **{
                                 "400": "Invalid parameters",
@@ -1000,27 +785,12 @@ def get_openapi_schema() -> dict[str, Any]:
                     "tags": ["Corrections"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "limit", "query",
-                            "Maximum number of corrections to "
-                            "return",
-                            "integer", default=100
-                        ),
-                        _param(
-                            "offset", "query",
-                            "Pagination offset",
-                            "integer", default=0
-                        ),
-                        _param(
-                            "original_partner", "query",
-                            "Filter by original partner name"
-                        ),
+                        _param("limit", "query", "Maximum number of corrections to return", "integer", default=100),
+                        _param("offset", "query", "Pagination offset", "integer", default=0),
+                        _param("original_partner", "query", "Filter by original partner name"),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Paginated list of corrections",
-                            _ref("ListCorrectionsResponse")
-                        ),
+                        "200": _ok("Paginated list of corrections", _ref("ListCorrectionsResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
@@ -1032,19 +802,14 @@ def get_openapi_schema() -> dict[str, Any]:
                 "post": {
                     "summary": "Create a correction",
                     "description": (
-                        "Creates a correction entry for the "
-                        "authenticated user. Requires the "
-                        "X-CSRF-Token header."
+                        "Creates a correction entry for the authenticated user. Requires the X-CSRF-Token header."
                     ),
                     "operationId": "createCorrection",
                     "tags": ["Corrections"],
                     "security": _security(),
                     "requestBody": _body("CreateCorrectionRequest"),
                     "responses": {
-                        "201": _ok(
-                            "Correction created",
-                            _ref("CorrectionApiResponse")
-                        ),
+                        "201": _ok("Correction created", _ref("CorrectionApiResponse")),
                         **_errors(
                             **{
                                 "400": "Bad request",
@@ -1054,35 +819,24 @@ def get_openapi_schema() -> dict[str, Any]:
                             }
                         ),
                     },
-                }
+                },
             },
             "/corrections/{correction_id}": {
                 "get": {
                     "summary": "Get a correction",
-                    "description": (
-                        "Returns a single correction owned by the "
-                        "authenticated user."
-                    ),
+                    "description": ("Returns a single correction owned by the authenticated user."),
                     "operationId": "getCorrection",
                     "tags": ["Corrections"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "correction_id", "path",
-                            "Correction identifier",
-                            "integer", required=True
-                        ),
+                        _param("correction_id", "path", "Correction identifier", "integer", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Correction entity",
-                            _ref("CorrectionApiResponse")
-                        ),
+                        "200": _ok("Correction entity", _ref("CorrectionApiResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
-                                "403": "Correction belongs to "
-                                       "another user",
+                                "403": "Correction belongs to another user",
                                 "404": "Correction not found",
                                 "500": "Server error",
                             }
@@ -1092,32 +846,22 @@ def get_openapi_schema() -> dict[str, Any]:
                 "put": {
                     "summary": "Update a correction",
                     "description": (
-                        "Updates a correction owned by the "
-                        "authenticated user. Requires the "
-                        "X-CSRF-Token header."
+                        "Updates a correction owned by the authenticated user. Requires the X-CSRF-Token header."
                     ),
                     "operationId": "updateCorrection",
                     "tags": ["Corrections"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "correction_id", "path",
-                            "Correction identifier",
-                            "integer", required=True
-                        ),
+                        _param("correction_id", "path", "Correction identifier", "integer", required=True),
                     ],
                     "requestBody": _body("UpdateCorrectionRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Correction updated",
-                            _ref("CorrectionApiResponse")
-                        ),
+                        "200": _ok("Correction updated", _ref("CorrectionApiResponse")),
                         **_errors(
                             **{
                                 "400": "Bad request",
                                 "401": "Not authenticated",
-                                "403": "Correction belongs to "
-                                       "another user",
+                                "403": "Correction belongs to another user",
                                 "404": "Correction not found",
                                 "500": "Server error",
                             }
@@ -1127,36 +871,26 @@ def get_openapi_schema() -> dict[str, Any]:
                 "delete": {
                     "summary": "Delete a correction",
                     "description": (
-                        "Deletes a correction owned by the "
-                        "authenticated user. Requires the "
-                        "X-CSRF-Token header."
+                        "Deletes a correction owned by the authenticated user. Requires the X-CSRF-Token header."
                     ),
                     "operationId": "deleteCorrection",
                     "tags": ["Corrections"],
                     "security": _security(),
                     "parameters": [
-                        _param(
-                            "correction_id", "path",
-                            "Correction identifier",
-                            "integer", required=True
-                        ),
+                        _param("correction_id", "path", "Correction identifier", "integer", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "Correction deleted",
-                            _ref("MessageResponse")
-                        ),
+                        "200": _ok("Correction deleted", _ref("MessageResponse")),
                         **_errors(
                             **{
                                 "401": "Not authenticated",
-                                "403": "Correction belongs to "
-                                       "another user",
+                                "403": "Correction belongs to another user",
                                 "404": "Correction not found",
                                 "500": "Server error",
                             }
                         ),
                     },
-                }
+                },
             },
             "/recalculate-statistics": {
                 "post": {
@@ -1173,10 +907,7 @@ def get_openapi_schema() -> dict[str, Any]:
                     "security": _security(),
                     "requestBody": _body("RecalculateStatisticsRequest"),
                     "responses": {
-                        "200": _ok(
-                            "Recalculated highlights",
-                            _ref("RecalculateApiResponse")
-                        ),
+                        "200": _ok("Recalculated highlights", _ref("RecalculateApiResponse")),
                         **_errors(
                             **{
                                 "400": "Bad request",
@@ -1204,17 +935,15 @@ def get_openapi_schema() -> dict[str, Any]:
                             {
                                 "type": "array",
                                 "items": _ref("CategoryDefinition"),
-                            }
+                            },
                         )
-                    }
+                    },
                 }
             },
             "/categories/cost-of-living": {
                 "get": {
                     "summary": "Get cost of living categories",
-                    "description": (
-                        "Returns cost of living category definitions."
-                    ),
+                    "description": ("Returns cost of living category definitions."),
                     "operationId": "getCostOfLivingCategories",
                     "tags": ["Categories"],
                     "responses": {
@@ -1223,17 +952,15 @@ def get_openapi_schema() -> dict[str, Any]:
                             {
                                 "type": "array",
                                 "items": _ref("CategoryDefinition"),
-                            }
+                            },
                         )
-                    }
+                    },
                 }
             },
             "/csv-profiles": {
                 "get": {
                     "summary": "List all CSV profiles",
-                    "description": (
-                        "Returns all CSV profile definitions."
-                    ),
+                    "description": ("Returns all CSV profile definitions."),
                     "operationId": "getCsvProfiles",
                     "tags": ["CSV Profiles"],
                     "responses": {
@@ -1242,9 +969,9 @@ def get_openapi_schema() -> dict[str, Any]:
                             {
                                 "type": "array",
                                 "items": _ref("CsvProfile"),
-                            }
+                            },
                         )
-                    }
+                    },
                 }
             },
             "/csv-profiles/{profile_id}": {
@@ -1254,17 +981,10 @@ def get_openapi_schema() -> dict[str, Any]:
                     "operationId": "getCsvProfile",
                     "tags": ["CSV Profiles"],
                     "parameters": [
-                        _param(
-                            "profile_id", "path",
-                            "CSV profile identifier",
-                            required=True
-                        ),
+                        _param("profile_id", "path", "CSV profile identifier", required=True),
                     ],
                     "responses": {
-                        "200": _ok(
-                            "CSV profile",
-                            _ref("CsvProfile")
-                        ),
+                        "200": _ok("CSV profile", _ref("CsvProfile")),
                         **_errors(**{"404": "Not found"}),
                     },
                 }
@@ -1272,212 +992,111 @@ def get_openapi_schema() -> dict[str, Any]:
             "/openapi.json": {
                 "get": {
                     "summary": "Get OpenAPI specification",
-                    "description": (
-                        "Returns the complete OpenAPI 3.0.3 "
-                        "specification."
-                    ),
+                    "description": ("Returns the complete OpenAPI 3.0.3 specification."),
                     "operationId": "getOpenApiSpec",
                     "tags": ["Documentation"],
-                    "responses": {
-                        "200": _ok(
-                            "OpenAPI specification",
-                            {"type": "object"}
-                        )
-                    }
-                }
-            }
-        },
-        "components": {
-            "securitySchemes": {
-                "cookieAuth": {
-                    "type": "apiKey",
-                    "in": "cookie",
-                    "name": "session_token"
+                    "responses": {"200": _ok("OpenAPI specification", {"type": "object"})},
                 }
             },
+        },
+        "components": {
+            "securitySchemes": {"cookieAuth": {"type": "apiKey", "in": "cookie", "name": "session_token"}},
             "schemas": {
                 "ErrorResponse": {
                     "type": "object",
                     "required": ["code", "message"],
                     "properties": {
-                        "code": {
-                            "type": "integer",
-                            "description": "HTTP status code"
-                        },
-                        "message": {
-                            "type": "string",
-                            "description": (
-                                "Human-readable error description"
-                            )
-                        },
-                        "details": {
-                            "type": "object",
-                            "description": (
-                                "Additional error details for "
-                                "debugging"
-                            )
-                        }
-                    }
+                        "code": {"type": "integer", "description": "HTTP status code"},
+                        "message": {"type": "string", "description": ("Human-readable error description")},
+                        "details": {"type": "object", "description": ("Additional error details for debugging")},
+                    },
                 },
                 "MessageResponse": {
                     "type": "object",
                     "required": ["message"],
-                    "properties": {
-                        "message": {
-                            "type": "string",
-                            "example": (
-                                "Transaction deleted successfully"
-                            )
-                        }
-                    }
+                    "properties": {"message": {"type": "string", "example": ("Transaction deleted successfully")}},
                 },
                 "CategoryDefinition": {
                     "type": "object",
                     "required": ["id", "default_name", "patterns"],
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "description": (
-                                "Unique category identifier"
-                            ),
-                            "example": "grocery"
-                        },
+                        "id": {"type": "string", "description": ("Unique category identifier"), "example": "grocery"},
                         "default_name": {
                             "type": "string",
                             "description": "Default display name",
-                            "example": "Grocery"
+                            "example": "Grocery",
                         },
-                        "patterns": {
-                            "type": "array",
-                            "description": "Regex patterns",
-                            "items": {
-                                "type": "string"
-                            }
-                        }
-                    }
+                        "patterns": {"type": "array", "description": "Regex patterns", "items": {"type": "string"}},
+                    },
                 },
                 "CsvProfile": {
                     "type": "object",
                     "required": ["id", "name", "csv_config"],
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "example": "otp-hu"
-                        },
-                        "name": {
-                            "type": "string",
-                            "example": "OTP Bank"
-                        },
-                        "description": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        },
+                        "id": {"type": "string", "example": "otp-hu"},
+                        "name": {"type": "string", "example": "OTP Bank"},
+                        "description": {"type": "string"},
+                        "version": {"type": "string"},
                         "csv_config": {
                             "type": "object",
                             "properties": {
-                                "dialect": {
-                                    "type": "string"
-                                },
-                                "delimiter": {
-                                    "type": "string"
-                                },
-                                "date_attribute_format": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
+                                "dialect": {"type": "string"},
+                                "delimiter": {"type": "string"},
+                                "date_attribute_format": {"type": "string"},
+                            },
+                        },
+                    },
                 },
                 "UserSummary": {
                     "type": "object",
                     "required": ["id", "username", "created_at"],
                     "properties": {
-                        "id": {
-                            "type": "integer"
-                        },
-                        "username": {
-                            "type": "string"
-                        },
-                        "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        }
-                    }
+                        "id": {"type": "integer"},
+                        "username": {"type": "string"},
+                        "created_at": {"type": "string", "format": "date-time"},
+                    },
                 },
                 "UserDetail": {
                     "type": "object",
                     "required": ["id", "username", "created_at"],
                     "properties": {
-                        "id": {
-                            "type": "integer"
-                        },
-                        "username": {
-                            "type": "string"
-                        },
-                        "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "last_login_at": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": True
-                        },
-                        "is_active": {
-                            "type": "boolean"
-                        },
-                        "opt_in_sharing": {
-                            "type": "boolean"
-                        },
+                        "id": {"type": "integer"},
+                        "username": {"type": "string"},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "last_login_at": {"type": "string", "format": "date-time", "nullable": True},
+                        "is_active": {"type": "boolean"},
+                        "opt_in_sharing": {"type": "boolean"},
                         "opted_in_at": {
                             "type": "string",
                             "format": "date-time",
                             "nullable": True,
-                            "description": (
-                                "UTC timestamp of the most recent "
-                                "sharing opt-in (GDPR Art. 7(1))"
-                            )
+                            "description": ("UTC timestamp of the most recent sharing opt-in (GDPR Art. 7(1))"),
                         },
                         "opted_out_at": {
                             "type": "string",
                             "format": "date-time",
                             "nullable": True,
-                            "description": (
-                                "UTC timestamp of the most recent "
-                                "sharing opt-out"
-                            )
+                            "description": ("UTC timestamp of the most recent sharing opt-out"),
                         },
                         "scheduled_deletion_at": {
                             "type": "string",
                             "format": "date-time",
                             "nullable": True,
-                            "description": (
-                                "UTC timestamp after which the "
-                                "retention job deletes the account"
-                            )
-                        }
-                    }
+                            "description": ("UTC timestamp after which the retention job deletes the account"),
+                        },
+                    },
                 },
                 "RegisterRequest": {
                     "type": "object",
                     "required": ["username", "password"],
                     "properties": {
-                        "username": {
-                            "type": "string"
-                        },
-                        "password": {
-                            "type": "string",
-                            "format": "password"
-                        }
-                    }
+                        "username": {"type": "string"},
+                        "password": {"type": "string", "format": "password"},
+                    },
                 },
                 "PendingRegistrationResponse": {
                     "type": "object",
-                    "required": [
-                        "pending_token", "recovery_code", "expires_at"
-                    ],
+                    "required": ["pending_token", "recovery_code", "expires_at"],
                     "properties": {
                         "pending_token": {
                             "type": "string",
@@ -1485,101 +1104,64 @@ def get_openapi_schema() -> dict[str, Any]:
                                 "One-time token authorizing the "
                                 "/auth/register/confirm call; only its "
                                 "hash is stored server-side"
-                            )
+                            ),
                         },
                         "recovery_code": {
                             "type": "string",
-                            "description": (
-                                "One-time recovery code, displayed "
-                                "only once and not retrievable later"
-                            )
+                            "description": ("One-time recovery code, displayed only once and not retrievable later"),
                         },
                         "expires_at": {
                             "type": "string",
                             "format": "date-time",
-                            "description": (
-                                "UTC timestamp after which the pending "
-                                "registration expires"
-                            )
-                        }
-                    }
+                            "description": ("UTC timestamp after which the pending registration expires"),
+                        },
+                    },
                 },
                 "RegisterConfirmRequest": {
                     "type": "object",
                     "required": ["pending_token", "recovery_code"],
                     "properties": {
-                        "pending_token": {
-                            "type": "string"
-                        },
+                        "pending_token": {"type": "string"},
                         "recovery_code": {
                             "type": "string",
-                            "description": (
-                                "The recovery code echoed back from "
-                                "phase 1, proving it was saved"
-                            )
-                        }
-                    }
+                            "description": ("The recovery code echoed back from phase 1, proving it was saved"),
+                        },
+                    },
                 },
                 "RegisterConfirmResponse": {
                     "type": "object",
                     "required": ["user", "session_expires_at"],
                     "properties": {
                         "user": _ref("UserSummary"),
-                        "session_expires_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        }
-                    }
+                        "session_expires_at": {"type": "string", "format": "date-time"},
+                    },
                 },
                 "LoginRequest": {
                     "type": "object",
                     "required": ["username", "password"],
                     "properties": {
-                        "username": {
-                            "type": "string"
-                        },
-                        "password": {
-                            "type": "string",
-                            "format": "password"
-                        },
-                        "remember_me": {
-                            "type": "boolean",
-                            "default": False
-                        }
-                    }
+                        "username": {"type": "string"},
+                        "password": {"type": "string", "format": "password"},
+                        "remember_me": {"type": "boolean", "default": False},
+                    },
                 },
                 "LoginResponse": {
                     "type": "object",
                     "required": ["user", "session_expires_at"],
                     "properties": {
                         "user": _ref("UserSummary"),
-                        "session_expires_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        }
-                    }
+                        "session_expires_at": {"type": "string", "format": "date-time"},
+                    },
                 },
-                "MeResponse": {
-                    "type": "object",
-                    "required": ["user"],
-                    "properties": {
-                        "user": _ref("UserDetail")
-                    }
-                },
+                "MeResponse": {"type": "object", "required": ["user"], "properties": {"user": _ref("UserDetail")}},
                 "UpdateMeRequest": {
                     "type": "object",
-                    "description": (
-                        "At least one of username or opt_in_sharing "
-                        "must be present"
-                    ),
+                    "description": ("At least one of username or opt_in_sharing must be present"),
                     "properties": {
                         "username": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": (
-                                "New unique username (right to "
-                                "rectification)"
-                            )
+                            "description": ("New unique username (right to rectification)"),
                         },
                         "opt_in_sharing": {
                             "type": "boolean",
@@ -1587,16 +1169,14 @@ def get_openapi_schema() -> dict[str, Any]:
                                 "Whether the user opts in to sharing "
                                 "corrections (merchant names and "
                                 "categories, anonymized)"
-                            )
-                        }
-                    }
+                            ),
+                        },
+                    },
                 },
                 "UpdateMeResponse": {
                     "type": "object",
                     "required": ["user"],
-                    "properties": {
-                        "user": _ref("UserDetail")
-                    }
+                    "properties": {"user": _ref("UserDetail")},
                 },
                 "ChangePasswordRequest": {
                     "type": "object",
@@ -1605,19 +1185,14 @@ def get_openapi_schema() -> dict[str, Any]:
                         "current_password": {
                             "type": "string",
                             "format": "password",
-                            "description": (
-                                "Current password confirming the "
-                                "change"
-                            )
+                            "description": ("Current password confirming the change"),
                         },
                         "new_password": {
                             "type": "string",
                             "format": "password",
-                            "description": (
-                                "New password (minimum 12 characters)"
-                            )
-                        }
-                    }
+                            "description": ("New password (minimum 12 characters)"),
+                        },
+                    },
                 },
                 "DataExportResponse": {
                     "type": "object",
@@ -1628,30 +1203,12 @@ def get_openapi_schema() -> dict[str, Any]:
                     ),
                     "required": ["generated_at", "account"],
                     "properties": {
-                        "generated_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
+                        "generated_at": {"type": "string", "format": "date-time"},
                         "account": _ref("UserDetail"),
-                        "processing_results": {
-                            "type": "array",
-                            "items": {
-                                "type": "object"
-                            }
-                        },
-                        "transactions": {
-                            "type": "array",
-                            "items": {
-                                "type": "object"
-                            }
-                        },
-                        "corrections": {
-                            "type": "array",
-                            "items": {
-                                "type": "object"
-                            }
-                        }
-                    }
+                        "processing_results": {"type": "array", "items": {"type": "object"}},
+                        "transactions": {"type": "array", "items": {"type": "object"}},
+                        "corrections": {"type": "array", "items": {"type": "object"}},
+                    },
                 },
                 "AccountDeletionRequest": {
                     "type": "object",
@@ -1660,10 +1217,7 @@ def get_openapi_schema() -> dict[str, Any]:
                         "password": {
                             "type": "string",
                             "format": "password",
-                            "description": (
-                                "Current password confirming the "
-                                "deletion request"
-                            )
+                            "description": ("Current password confirming the deletion request"),
                         },
                         "revoke_shared_corrections": {
                             "type": "boolean",
@@ -1672,19 +1226,15 @@ def get_openapi_schema() -> dict[str, Any]:
                                 "correction contributions when the "
                                 "account is deleted (GDPR Art. 7(3)); "
                                 "default false"
-                            )
-                        }
-                    }
+                            ),
+                        },
+                    },
                 },
                 "AccountDeletionResponse": {
                     "type": "object",
-                    "required": [
-                        "message", "scheduled_deletion_at"
-                    ],
+                    "required": ["message", "scheduled_deletion_at"],
                     "properties": {
-                        "message": {
-                            "type": "string"
-                        },
+                        "message": {"type": "string"},
                         "scheduled_deletion_at": {
                             "type": "string",
                             "format": "date-time",
@@ -1693,27 +1243,18 @@ def get_openapi_schema() -> dict[str, Any]:
                                 "retention job deletes the account; "
                                 "logging in before it cancels the "
                                 "deletion"
-                            )
-                        }
-                    }
+                            ),
+                        },
+                    },
                 },
                 "ResetPasswordRequest": {
                     "type": "object",
-                    "required": [
-                        "username", "recovery_code", "new_password"
-                    ],
+                    "required": ["username", "recovery_code", "new_password"],
                     "properties": {
-                        "username": {
-                            "type": "string"
-                        },
-                        "recovery_code": {
-                            "type": "string"
-                        },
-                        "new_password": {
-                            "type": "string",
-                            "format": "password"
-                        }
-                    }
+                        "username": {"type": "string"},
+                        "recovery_code": {"type": "string"},
+                        "new_password": {"type": "string", "format": "password"},
+                    },
                 },
                 "ResetPasswordResponse": {
                     "type": "object",
@@ -1722,12 +1263,9 @@ def get_openapi_schema() -> dict[str, Any]:
                         "user": _ref("UserDetail"),
                         "new_recovery_code": {
                             "type": "string",
-                            "description": (
-                                "New one-time recovery code, "
-                                "displayed only once"
-                            )
-                        }
-                    }
+                            "description": ("New one-time recovery code, displayed only once"),
+                        },
+                    },
                 },
                 "RegenerateRecoveryCodeRequest": {
                     "type": "object",
@@ -1736,12 +1274,9 @@ def get_openapi_schema() -> dict[str, Any]:
                         "password": {
                             "type": "string",
                             "format": "password",
-                            "description": (
-                                "Current password confirming the "
-                                "regeneration"
-                            )
+                            "description": ("Current password confirming the regeneration"),
                         }
-                    }
+                    },
                 },
                 "RegenerateRecoveryCodeResponse": {
                     "type": "object",
@@ -1750,53 +1285,24 @@ def get_openapi_schema() -> dict[str, Any]:
                         "new_recovery_code": {
                             "type": "string",
                             "description": (
-                                "New one-time recovery code, displayed "
-                                "only once; the old code is invalidated"
-                            )
+                                "New one-time recovery code, displayed only once; the old code is invalidated"
+                            ),
                         }
-                    }
+                    },
                 },
                 "ProcessingRequest": {
                     "type": "object",
                     "required": ["csv_file"],
                     "properties": {
-                        "csv_file": {
-                            "type": "string",
-                            "format": "binary",
-                            "description": "CSV file"
-                        },
-                        "config_file": {
-                            "type": "string",
-                            "format": "binary",
-                            "description": "Optional YAML config"
-                        },
-                        "start_date": {
-                            "type": "string",
-                            "format": "date",
-                            "example": "2024-01-01"
-                        },
-                        "end_date": {
-                            "type": "string",
-                            "format": "date",
-                            "example": "2024-12-31"
-                        },
-                        "date_format": {
-                            "type": "string",
-                            "example": "%Y.%m.%d"
-                        },
-                        "ml_enabled": {
-                            "type": "boolean",
-                            "default": False
-                        },
-                        "category_filter": {
-                            "type": "string",
-                            "example": "grocery"
-                        },
-                        "csv_profile_id": {
-                            "type": "string",
-                            "example": "otp-hu"
-                        }
-                    }
+                        "csv_file": {"type": "string", "format": "binary", "description": "CSV file"},
+                        "config_file": {"type": "string", "format": "binary", "description": "Optional YAML config"},
+                        "start_date": {"type": "string", "format": "date", "example": "2024-01-01"},
+                        "end_date": {"type": "string", "format": "date", "example": "2024-12-31"},
+                        "date_format": {"type": "string", "example": "%Y.%m.%d"},
+                        "ml_enabled": {"type": "boolean", "default": False},
+                        "category_filter": {"type": "string", "example": "grocery"},
+                        "csv_profile_id": {"type": "string", "example": "otp-hu"},
+                    },
                 },
                 "ProcessingResultListItem": {
                     "type": "object",
@@ -1804,407 +1310,209 @@ def get_openapi_schema() -> dict[str, Any]:
                     "properties": {
                         "id": {
                             "type": "string",
-                            "description": (
-                                "Unique identifier for the "
-                                "processing result"
-                            ),
-                            "example": (
-                                "550e8400-e29b-41d4-"
-                                "a716-446655440000"
-                            )
+                            "description": ("Unique identifier for the processing result"),
+                            "example": ("550e8400-e29b-41d4-a716-446655440000"),
                         },
                         "csv_profile_id": {
                             "type": "string",
                             "nullable": True,
-                            "description": (
-                                "CSV profile ID used for processing"
-                            ),
-                            "example": "otp-hu"
+                            "description": ("CSV profile ID used for processing"),
+                            "example": "otp-hu",
                         },
                         "row_count": {
                             "type": "integer",
                             "nullable": True,
-                            "description": (
-                                "Number of aggregated rows"
-                            )
+                            "description": ("Number of aggregated rows"),
                         },
                         "processing_time": {
                             "type": "number",
                             "nullable": True,
-                            "description": (
-                                "Processing duration in seconds"
-                            )
+                            "description": ("Processing duration in seconds"),
                         },
-                        "ml_enabled": {
-                            "type": "boolean",
-                            "nullable": True
-                        },
-                        "start_date": {
-                            "type": "string",
-                            "format": "date",
-                            "nullable": True
-                        },
-                        "end_date": {
-                            "type": "string",
-                            "format": "date",
-                            "nullable": True
-                        },
+                        "ml_enabled": {"type": "boolean", "nullable": True},
+                        "start_date": {"type": "string", "format": "date", "nullable": True},
+                        "end_date": {"type": "string", "format": "date", "nullable": True},
                         "transaction_start_date": {
                             "type": "string",
                             "format": "date",
                             "nullable": True,
-                            "description": (
-                                "Earliest date among the "
-                                "transactions linked to this result"
-                            )
+                            "description": ("Earliest date among the transactions linked to this result"),
                         },
                         "transaction_end_date": {
                             "type": "string",
                             "format": "date",
                             "nullable": True,
-                            "description": (
-                                "Latest date among the "
-                                "transactions linked to this result"
-                            )
+                            "description": ("Latest date among the transactions linked to this result"),
                         },
                         "created_at": {
                             "type": "string",
                             "format": "date-time",
                             "nullable": True,
-                            "description": (
-                                "When the processing result was "
-                                "created"
-                            )
-                        }
-                    }
+                            "description": ("When the processing result was created"),
+                        },
+                    },
                 },
                 "ProcessingResultCreated": {
                     "type": "object",
                     "required": ["result_id", "row_count"],
                     "properties": {
-                        "result_id": {
-                            "type": "string",
-                            "description": (
-                                "UUID of the created processing "
-                                "result"
-                            )
-                        },
-                        "user_id": {
-                            "type": "integer"
-                        },
-                        "csv_profile_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "row_count": {
-                            "type": "integer",
-                            "description": "Number of aggregated rows"
-                        },
-                        "transactions_count": {
-                            "type": "integer",
-                            "description": (
-                                "Number of persisted transactions"
-                            )
-                        },
-                        "processing_time": {
-                            "type": "number",
-                            "description": (
-                                "Processing duration in seconds"
-                            )
-                        },
-                        "ml_enabled": {
-                            "type": "boolean"
-                        },
-                        "start_date": {
-                            "type": "string",
-                            "format": "date",
-                            "nullable": True
-                        },
-                        "end_date": {
-                            "type": "string",
-                            "format": "date",
-                            "nullable": True
-                        },
-                        "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "message": {
-                            "type": "string"
-                        }
-                    }
+                        "result_id": {"type": "string", "description": ("UUID of the created processing result")},
+                        "user_id": {"type": "integer"},
+                        "csv_profile_id": {"type": "string", "nullable": True},
+                        "row_count": {"type": "integer", "description": "Number of aggregated rows"},
+                        "transactions_count": {"type": "integer", "description": ("Number of persisted transactions")},
+                        "processing_time": {"type": "number", "description": ("Processing duration in seconds")},
+                        "ml_enabled": {"type": "boolean"},
+                        "start_date": {"type": "string", "format": "date", "nullable": True},
+                        "end_date": {"type": "string", "format": "date", "nullable": True},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "message": {"type": "string"},
+                    },
                 },
                 "ProcessingResultMetadata": {
                     "type": "object",
                     "required": ["result_id"],
                     "properties": {
-                        "result_id": {
-                            "type": "string"
-                        },
-                        "user_id": {
-                            "type": "integer"
-                        },
-                        "csv_profile_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "row_count": {
-                            "type": "integer"
-                        },
-                        "processing_time": {
-                            "type": "number",
-                            "nullable": True
-                        },
-                        "ml_enabled": {
-                            "type": "boolean",
-                            "nullable": True
-                        },
-                        "start_date": {
-                            "type": "string",
-                            "format": "date",
-                            "nullable": True
-                        },
-                        "end_date": {
-                            "type": "string",
-                            "format": "date",
-                            "nullable": True
-                        },
+                        "result_id": {"type": "string"},
+                        "user_id": {"type": "integer"},
+                        "csv_profile_id": {"type": "string", "nullable": True},
+                        "row_count": {"type": "integer"},
+                        "processing_time": {"type": "number", "nullable": True},
+                        "ml_enabled": {"type": "boolean", "nullable": True},
+                        "start_date": {"type": "string", "format": "date", "nullable": True},
+                        "end_date": {"type": "string", "format": "date", "nullable": True},
                         "transaction_start_date": {
                             "type": "string",
                             "format": "date",
                             "nullable": True,
-                            "description": (
-                                "Earliest date among the "
-                                "transactions linked to this result"
-                            )
+                            "description": ("Earliest date among the transactions linked to this result"),
                         },
                         "transaction_end_date": {
                             "type": "string",
                             "format": "date",
                             "nullable": True,
-                            "description": (
-                                "Latest date among the "
-                                "transactions linked to this result"
-                            )
+                            "description": ("Latest date among the transactions linked to this result"),
                         },
-                        "created_at": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": True
-                        },
+                        "created_at": {"type": "string", "format": "date-time", "nullable": True},
                         "transactions_url": {
                             "type": "string",
-                            "description": (
-                                "Link to the transactions endpoint "
-                                "filtered by this result"
-                            )
-                        }
-                    }
+                            "description": ("Link to the transactions endpoint filtered by this result"),
+                        },
+                    },
                 },
                 "TransactionApiResponse": {
                     "type": "object",
                     "properties": {
                         "id": {"type": "integer"},
                         "user_id": {"type": "integer"},
-                        "result_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "date": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
+                        "result_id": {"type": "string", "nullable": True},
+                        "date": {"type": "string", "format": "date-time"},
                         "transaction_type": {"type": "string"},
                         "original_partner": {"type": "string"},
                         "amount": {"type": "number"},
                         "currency": {"type": "string"},
                         "account": {"type": "string"},
                         "deduplication_hash": {"type": "string"},
-                        "category_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "partner": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "notice": {
-                            "type": "string",
-                            "nullable": True
-                        },
+                        "category_id": {"type": "string", "nullable": True},
+                        "partner": {"type": "string", "nullable": True},
+                        "notice": {"type": "string", "nullable": True},
                         "original_category_id": {
                             "type": "string",
                             "nullable": True,
-                            "description": (
-                                "Category value before the first user "
-                                "correction"
-                            )
+                            "description": ("Category value before the first user correction"),
                         },
                         "original_notice": {
                             "type": "string",
                             "nullable": True,
-                            "description": (
-                                "Notice value before the first user "
-                                "correction"
-                            )
+                            "description": ("Notice value before the first user correction"),
                         },
-                        "confidence": {
-                            "type": "number",
-                            "nullable": True
-                        },
-                        "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "updated_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        }
+                        "confidence": {"type": "number", "nullable": True},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"},
                     },
                     "required": [
-                        "id", "user_id", "date", "transaction_type",
-                        "original_partner", "amount", "currency",
-                        "account", "deduplication_hash"
-                    ]
+                        "id",
+                        "user_id",
+                        "date",
+                        "transaction_type",
+                        "original_partner",
+                        "amount",
+                        "currency",
+                        "account",
+                        "deduplication_hash",
+                    ],
                 },
                 "CreateTransactionRequest": {
                     "type": "object",
                     "properties": {
-                        "date": {
-                            "type": "string",
-                            "format": "date"
-                        },
+                        "date": {"type": "string", "format": "date"},
                         "transaction_type": {"type": "string"},
                         "original_partner": {"type": "string"},
                         "amount": {"type": "number"},
                         "currency": {"type": "string"},
                         "account": {"type": "string"},
-                        "category_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "partner": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "notice": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "confidence": {
-                            "type": "number",
-                            "nullable": True
-                        },
+                        "category_id": {"type": "string", "nullable": True},
+                        "partner": {"type": "string", "nullable": True},
+                        "notice": {"type": "string", "nullable": True},
+                        "confidence": {"type": "number", "nullable": True},
                         "apply_to_future": {
                             "type": "boolean",
                             "description": (
                                 "Whether provided partner/category values "
                                 "upsert a merchant rule applied to future "
                                 "uploads (default: true)"
-                            )
-                        }
+                            ),
+                        },
                     },
-                    "required": [
-                        "date", "transaction_type",
-                        "original_partner", "amount", "currency",
-                        "account"
-                    ]
+                    "required": ["date", "transaction_type", "original_partner", "amount", "currency", "account"],
                 },
                 "UpdateTransactionRequest": {
                     "type": "object",
                     "properties": {
-                        "category_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "partner": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "notice": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "confidence": {
-                            "type": "number",
-                            "nullable": True
-                        },
+                        "category_id": {"type": "string", "nullable": True},
+                        "partner": {"type": "string", "nullable": True},
+                        "notice": {"type": "string", "nullable": True},
+                        "confidence": {"type": "number", "nullable": True},
                         "apply_to_future": {
                             "type": "boolean",
                             "description": (
                                 "Whether partner/category corrections "
                                 "upsert a merchant rule applied to "
                                 "future uploads (default: true)"
-                            )
-                        }
-                    }
+                            ),
+                        },
+                    },
                 },
                 "ListTransactionsResponse": {
                     "type": "object",
                     "properties": {
-                        "transactions": {
-                            "type": "array",
-                            "items": _ref("TransactionApiResponse")
-                        },
+                        "transactions": {"type": "array", "items": _ref("TransactionApiResponse")},
                         "total_count": {"type": "integer"},
                         "limit": {"type": "integer"},
-                        "offset": {"type": "integer"}
-                    }
+                        "offset": {"type": "integer"},
+                    },
                 },
                 "AggregatedTransactionsResponse": {
                     "type": "object",
                     "required": ["group_by", "groups", "highlights"],
                     "properties": {
-                        "result_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "account": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "category_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "month": {
-                            "type": "string",
-                            "nullable": True,
-                            "example": "2026-09"
-                        },
-                        "group_by": {
-                            "type": "string",
-                            "enum": [
-                                "category", "month",
-                                "account", "category_month"
-                            ]
-                        },
+                        "result_id": {"type": "string", "nullable": True},
+                        "account": {"type": "string", "nullable": True},
+                        "category_id": {"type": "string", "nullable": True},
+                        "month": {"type": "string", "nullable": True, "example": "2026-09"},
+                        "group_by": {"type": "string", "enum": ["category", "month", "account", "category_month"]},
                         "groups": {
                             "type": "object",
-                            "description": (
-                                "Group key to transactions in "
-                                "the group"
-                            ),
-                            "additionalProperties": {
-                                "type": "array",
-                                "items": _ref(
-                                    "TransactionApiResponse"
-                                )
-                            }
+                            "description": ("Group key to transactions in the group"),
+                            "additionalProperties": {"type": "array", "items": _ref("TransactionApiResponse")},
                         },
                         "highlights": {
                             "type": "object",
-                            "description": (
-                                "Group key to statistical "
-                                "highlight types"
-                            ),
-                            "additionalProperties": {
-                                "type": "array",
-                                "items": {"type": "string"}
-                            }
+                            "description": ("Group key to statistical highlight types"),
+                            "additionalProperties": {"type": "array", "items": {"type": "string"}},
                         },
-                        "total_count": {"type": "integer"}
-                    }
+                        "total_count": {"type": "integer"},
+                    },
                 },
                 "CorrectionApiResponse": {
                     "type": "object",
@@ -2212,66 +1520,37 @@ def get_openapi_schema() -> dict[str, Any]:
                         "id": {"type": "integer"},
                         "user_id": {"type": "integer"},
                         "original_partner": {"type": "string"},
-                        "corrected_partner": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "corrected_category_id": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "updated_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        }
+                        "corrected_partner": {"type": "string", "nullable": True},
+                        "corrected_category_id": {"type": "string", "nullable": True},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "updated_at": {"type": "string", "format": "date-time"},
                     },
-                    "required": [
-                        "id", "user_id", "original_partner"
-                    ]
+                    "required": ["id", "user_id", "original_partner"],
                 },
                 "CreateCorrectionRequest": {
                     "type": "object",
                     "properties": {
                         "original_partner": {"type": "string"},
-                        "corrected_partner": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "corrected_category_id": {
-                            "type": "string",
-                            "nullable": True
-                        }
+                        "corrected_partner": {"type": "string", "nullable": True},
+                        "corrected_category_id": {"type": "string", "nullable": True},
                     },
-                    "required": ["original_partner"]
+                    "required": ["original_partner"],
                 },
                 "UpdateCorrectionRequest": {
                     "type": "object",
                     "properties": {
-                        "corrected_partner": {
-                            "type": "string",
-                            "nullable": True
-                        },
-                        "corrected_category_id": {
-                            "type": "string",
-                            "nullable": True
-                        }
-                    }
+                        "corrected_partner": {"type": "string", "nullable": True},
+                        "corrected_category_id": {"type": "string", "nullable": True},
+                    },
                 },
                 "ListCorrectionsResponse": {
                     "type": "object",
                     "properties": {
-                        "corrections": {
-                            "type": "array",
-                            "items": _ref("CorrectionApiResponse")
-                        },
+                        "corrections": {"type": "array", "items": _ref("CorrectionApiResponse")},
                         "total_count": {"type": "integer"},
                         "limit": {"type": "integer"},
-                        "offset": {"type": "integer"}
-                    }
+                        "offset": {"type": "integer"},
+                    },
                 },
                 "RecalculateStatisticsRequest": {
                     "type": "object",
@@ -2280,56 +1559,29 @@ def get_openapi_schema() -> dict[str, Any]:
                         "result_id": {
                             "type": "string",
                             "description": (
-                                "Optional processing result to "
-                                "scope to. Omitted = all user "
-                                "transactions."
-                            )
+                                "Optional processing result to scope to. Omitted = all user transactions."
+                            ),
                         },
-                        "algorithms": {
-                            "type": "array",
-                            "items": {
-                                "type": "string"
-                            }
-                        },
-                        "direction": {
-                            "type": "string",
-                            "enum": ["rows", "columns"]
-                        }
-                    }
+                        "algorithms": {"type": "array", "items": {"type": "string"}},
+                        "direction": {"type": "string", "enum": ["rows", "columns"]},
+                    },
                 },
                 "RecalculateApiResponse": {
                     "type": "object",
                     "properties": {
-                        "status": {
-                            "type": "string",
-                            "default": "success"
-                        },
+                        "status": {"type": "string", "default": "success"},
                         "result_id": {
                             "type": ["string", "null"],
-                            "description": (
-                                "Processing result identifier "
-                                "(null = all user transactions)"
-                            )
+                            "description": ("Processing result identifier (null = all user transactions)"),
                         },
                         "highlights": {
                             "type": "object",
-                            "description": (
-                                "Statistical highlights keyed by "
-                                "cell ID "
-                                "'{account}|{month}|{category}'"
-                            )
+                            "description": ("Statistical highlights keyed by cell ID '{account}|{month}|{category}'"),
                         },
-                        "algorithms": {
-                            "type": "array",
-                            "items": {
-                                "type": "string"
-                            }
-                        },
-                        "direction": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        }
+                        "algorithms": {"type": "array", "items": {"type": "string"}},
+                        "direction": {"type": "string"},
+                    },
+                },
+            },
+        },
     }

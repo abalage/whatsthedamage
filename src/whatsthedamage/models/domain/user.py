@@ -4,8 +4,7 @@ Plain Python domain model for user authentication and account management.
 Contains business logic for password and recovery code management.
 """
 
-from datetime import datetime, UTC
-from typing import Any, Optional
+from datetime import UTC, datetime
 
 from whatsthedamage.services.password_service import PasswordService
 from whatsthedamage.services.recovery_code_service import RecoveryCodeService
@@ -31,14 +30,14 @@ class User:
 
     def __init__(
         self,
-        id: Optional[int] = None,
-        username: Optional[str] = None,
-        password_hash: Optional[str] = None,
-        recovery_code_hash: Optional[str] = None,
-        created_at: Optional[datetime] = None,
-        last_login_at: Optional[datetime] = None,
+        id: int | None = None,
+        username: str | None = None,
+        password_hash: str | None = None,
+        recovery_code_hash: str | None = None,
+        created_at: datetime | None = None,
+        last_login_at: datetime | None = None,
         is_active: bool = True,
-        opt_in_sharing: bool = False
+        opt_in_sharing: bool = False,
     ):
         """Initialize User domain model.
 
@@ -62,7 +61,7 @@ class User:
         self.opt_in_sharing = opt_in_sharing
 
     @property
-    def password_hash(self) -> Optional[str]:
+    def password_hash(self) -> str | None:
         """Get the password hash."""
         return self._password_hash
 
@@ -95,7 +94,7 @@ class User:
         return password_service.verify_password(password, self._password_hash)
 
     @property
-    def recovery_code_hash(self) -> Optional[str]:
+    def recovery_code_hash(self) -> str | None:
         """Get the recovery code hash."""
         return self._recovery_code_hash
 
@@ -128,9 +127,7 @@ class User:
         return password_service.verify_password(code, self._recovery_code_hash)
 
     def regenerate_recovery_code(
-        self,
-        recovery_code_service: RecoveryCodeService,
-        password_service: PasswordService
+        self, recovery_code_service: RecoveryCodeService, password_service: PasswordService
     ) -> str:
         """Regenerate a new recovery code and return it in canonical format.
 
@@ -154,19 +151,19 @@ class User:
 
         return formatted_code
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> dict[str, object]:
         """Convert user to dictionary (excluding sensitive hashes).
 
         Returns:
             Dictionary representation of user without sensitive data.
         """
         return {
-            'id': self.id,
-            'username': self.username,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'last_login_at': self.last_login_at.isoformat() if self.last_login_at else None,
-            'is_active': self.is_active,
-            'opt_in_sharing': self.opt_in_sharing,
+            "id": self.id,
+            "username": self.username,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "is_active": self.is_active,
+            "opt_in_sharing": self.opt_in_sharing,
         }
 
     def __repr__(self) -> str:

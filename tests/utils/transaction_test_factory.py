@@ -4,15 +4,16 @@ Provides helper functions for creating test data for transaction persistence tes
 """
 
 # Import all models to ensure they're registered with SQLAlchemy metadata
-from whatsthedamage.models.database.user import User  # noqa: F401
-from whatsthedamage.models.database.session import Session  # noqa: F401
-from whatsthedamage.models.database.transaction import Transaction
-from whatsthedamage.models.database.processing_result import ProcessingResult  # noqa: F401
-from whatsthedamage.models.database.correction import Correction
-from whatsthedamage.models.database.shared_correction import SharedCorrection
-from whatsthedamage.models.domain.csv_row import CsvRow
-from datetime import datetime, UTC
 import hashlib
+from datetime import UTC, datetime
+
+from whatsthedamage.models.database.correction import Correction
+from whatsthedamage.models.database.processing_result import ProcessingResult  # noqa: F401
+from whatsthedamage.models.database.session import Session  # noqa: F401
+from whatsthedamage.models.database.shared_correction import SharedCorrection
+from whatsthedamage.models.database.transaction import Transaction
+from whatsthedamage.models.database.user import User  # noqa: F401
+from whatsthedamage.models.domain.csv_row import CsvRow
 
 
 class TransactionTestFactory:
@@ -28,7 +29,7 @@ class TransactionTestFactory:
         category_id: str = "grocery",
         account: str = "ACCOUNT001",
         notice: str = "Test transaction",
-        confidence: float | None = None
+        confidence: float | None = None,
     ) -> CsvRow:
         """Create a test CsvRow object.
 
@@ -48,24 +49,24 @@ class TransactionTestFactory:
         """
         # Create a dict that CsvRow expects
         row_dict = {
-            'date': date,
-            'type': transaction_type,
-            'partner': partner,
-            'amount': str(amount),
-            'currency': currency,
-            'category_id': category_id,
-            'account': account,
-            'notice': notice
+            "date": date,
+            "type": transaction_type,
+            "partner": partner,
+            "amount": str(amount),
+            "currency": currency,
+            "category_id": category_id,
+            "account": account,
+            "notice": notice,
         }
         mapping = {
-            'date': 'date',
-            'type': 'type',
-            'partner': 'partner',
-            'amount': 'amount',
-            'currency': 'currency',
-            'category_id': 'category_id',
-            'account': 'account',
-            'notice': 'notice'
+            "date": "date",
+            "type": "type",
+            "partner": "partner",
+            "amount": "amount",
+            "currency": "currency",
+            "category_id": "category_id",
+            "account": "account",
+            "notice": "notice",
         }
         csv_row = CsvRow(row_dict, mapping)
         csv_row.confidence = confidence
@@ -78,7 +79,7 @@ class TransactionTestFactory:
         original_partner: str = "TEST MERCHANT",
         amount: float = -100.0,
         currency: str = "HUF",
-        account: str = "ACCOUNT001"
+        account: str = "ACCOUNT001",
     ) -> str:
         """Generate a deduplication hash for test data.
 
@@ -94,7 +95,7 @@ class TransactionTestFactory:
             SHA-256 hash string.
         """
         key = f"{date}|{transaction_type}|{original_partner}|{amount}|{currency}|{account}"
-        return hashlib.sha256(key.encode('utf-8')).hexdigest()
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
     @staticmethod
     def create_transaction(
@@ -108,7 +109,7 @@ class TransactionTestFactory:
         category_id: str = "grocery",
         partner: str | None = None,
         notice: str | None = None,
-        confidence: float | None = None
+        confidence: float | None = None,
     ) -> Transaction:
         """Create a test Transaction object.
 
@@ -145,7 +146,7 @@ class TransactionTestFactory:
             notice=notice,
             confidence=confidence,
             created_at=datetime.now(UTC),
-            updated_at=datetime.now(UTC)
+            updated_at=datetime.now(UTC),
         )
 
     @staticmethod
@@ -153,7 +154,7 @@ class TransactionTestFactory:
         user_id: int = 1,
         original_partner: str = "test merchant",
         corrected_partner: str | None = "CORRECTED MERCHANT",
-        corrected_category_id: str | None = "grocery"
+        corrected_category_id: str | None = "grocery",
     ) -> Correction:
         """Create a test Correction object.
 
@@ -172,14 +173,14 @@ class TransactionTestFactory:
             corrected_partner=corrected_partner,
             corrected_category_id=corrected_category_id,
             created_at=datetime.now(UTC),
-            updated_at=datetime.now(UTC)
+            updated_at=datetime.now(UTC),
         )
 
     @staticmethod
     def create_shared_correction(
         original_partner: str = "test merchant",
         corrected_category_id: str = "grocery",
-        corrected_partner: str | None = "CORRECTED MERCHANT"
+        corrected_partner: str | None = "CORRECTED MERCHANT",
     ) -> SharedCorrection:
         """Create a test SharedCorrection object.
 
@@ -192,15 +193,14 @@ class TransactionTestFactory:
             SharedCorrection object with test data.
         """
         import hashlib
-        partner_hash = hashlib.sha256(
-            original_partner.lower().encode('utf-8')
-        ).hexdigest()
+
+        partner_hash = hashlib.sha256(original_partner.lower().encode("utf-8")).hexdigest()
         return SharedCorrection(
             original_partner_hash=partner_hash,
             corrected_partner=corrected_partner,
             corrected_category_id=corrected_category_id,
             contributed_at=datetime.now(UTC),
-            contribution_count=1
+            contribution_count=1,
         )
 
     @staticmethod
@@ -220,7 +220,7 @@ class TransactionTestFactory:
                 transaction_type="debit" if i % 2 == 0 else "credit",
                 partner=f"MERCHANT_{i}",
                 amount=-100.0 * (i + 1),
-                category_id=f"category_{i}"
+                category_id=f"category_{i}",
             )
             rows.append(row)
         return rows

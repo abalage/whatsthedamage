@@ -4,8 +4,7 @@ Plain Python domain model for session management with business logic
 for validation, expiration, and revocation.
 """
 
-from datetime import datetime, UTC
-from typing import Any, Optional
+from datetime import UTC, datetime
 
 
 class Session:
@@ -28,14 +27,14 @@ class Session:
 
     def __init__(
         self,
-        id: Optional[int] = None,
-        user_id: Optional[int] = None,
-        token_hash: Optional[str] = None,
-        expires_at: Optional[datetime] = None,
-        created_at: Optional[datetime] = None,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-        is_revoked: bool = False
+        id: int | None = None,
+        user_id: int | None = None,
+        token_hash: str | None = None,
+        expires_at: datetime | None = None,
+        created_at: datetime | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        is_revoked: bool = False,
     ):
         """Initialize Session domain model.
 
@@ -86,25 +85,22 @@ class Session:
         """Mark the session as revoked."""
         self.is_revoked = True
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> dict[str, object]:
         """Convert session to dictionary.
 
         Returns:
             Dictionary representation of session.
         """
         return {
-            'id': self.id,
-            'user_id': self.user_id,
-            'expires_at': self.expires_at.isoformat() if self.expires_at else None,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'ip_address': self.ip_address,
-            'user_agent': self.user_agent,
-            'is_revoked': self.is_revoked,
+            "id": self.id,
+            "user_id": self.user_id,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "ip_address": self.ip_address,
+            "user_agent": self.user_agent,
+            "is_revoked": self.is_revoked,
         }
 
     def __repr__(self) -> str:
         """Return string representation of Session."""
-        return (
-            f"<Session(id={self.id}, user_id={self.user_id}, "
-            f"expires={self.expires_at}, revoked={self.is_revoked})>"
-        )
+        return f"<Session(id={self.id}, user_id={self.user_id}, expires={self.expires_at}, revoked={self.is_revoked})>"

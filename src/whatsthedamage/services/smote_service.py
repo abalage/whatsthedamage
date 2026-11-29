@@ -1,7 +1,6 @@
 # src/whatsthedamage/services/smote_service.py
 """SMOTE Service for handling synthetic data generation and oversampling operations."""
 
-from typing import Dict, List, Tuple
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -27,7 +26,7 @@ class SmoteService:
         """
         self._config = config
 
-    def calculate_parameters(self, y: pd.Series, rare_categories: List[str]) -> Tuple[int, Dict[str, int]]:
+    def calculate_parameters(self, y: pd.Series, rare_categories: list[str]) -> tuple[int, dict[str, int]]:
         """Calculate SMOTE parameters based on class distribution.
 
         This is a pure calculation method with no side effects, following the
@@ -54,15 +53,21 @@ class SmoteService:
             original_count = class_counts[cat]
             target_size = min(
                 original_count * self._config.smote_oversampling_factor,
-                majority_size * self._config.smote_majority_size_limit
+                majority_size * self._config.smote_majority_size_limit,
             )
             if target_size > original_count:
                 sampling_strategy[cat] = int(target_size)
 
         return effective_k, sampling_strategy
 
-    def should_apply_smote(self, X: pd.DataFrame, y: pd.Series, rare_categories: List[str],
-                          effective_k: int, sampling_strategy: Dict[str, int]) -> bool:
+    def should_apply_smote(
+        self,
+        X: pd.DataFrame,
+        y: pd.Series,
+        rare_categories: list[str],
+        effective_k: int,
+        sampling_strategy: dict[str, int],
+    ) -> bool:
         """Determine if SMOTE should be applied based on all conditions.
 
         Centralizes all decision logic in one place following DRY principle.
@@ -96,7 +101,7 @@ class SmoteService:
 
         return self._apply_safety_checks(X, y, rare_categories)
 
-    def _apply_safety_checks(self, X: pd.DataFrame, y: pd.Series, rare_categories: List[str]) -> bool:
+    def _apply_safety_checks(self, X: pd.DataFrame, y: pd.Series, rare_categories: list[str]) -> bool:
         """Check if SMOTE should be applied based on safety conditions.
 
         Separates validation logic as a distinct concern.
@@ -141,17 +146,18 @@ class SmoteService:
             original_row = X.loc[original_idx]
 
             synthetic_row = {
-                'type': f"{original_row['type']}_syn{i}",  # Unique identifier
-                'partner': f"{original_row['partner']}_v{i % 3}",  # Limited variation
-                'amount': original_row['amount'] * (1 + (i % 7) * 0.02 - 0.06)  # Small random variation
+                "type": f"{original_row['type']}_syn{i}",  # Unique identifier
+                "partner": f"{original_row['partner']}_v{i % 3}",  # Limited variation
+                "amount": original_row["amount"] * (1 + (i % 7) * 0.02 - 0.06),  # Small random variation
             }
             synthetic_data.append(synthetic_row)
 
         synthetic_df = pd.DataFrame(synthetic_data, index=range(num_original, num_original + num_synthetic))
         return pd.concat([X, synthetic_df])
 
-    def apply_smote(self, X: pd.DataFrame, y: pd.Series, preprocessor: ColumnTransformer,
-                   rare_categories: List[str]) -> Tuple[pd.DataFrame, pd.Series]:
+    def apply_smote(
+        self, X: pd.DataFrame, y: pd.Series, preprocessor: ColumnTransformer, rare_categories: list[str]
+    ) -> tuple[pd.DataFrame, pd.Series]:
         """Apply SMOTE with full workflow.
 
         Orchestrates the complete SMOTE process by delegating to specialized methods.
@@ -183,9 +189,7 @@ class SmoteService:
 
         # Apply SMOTE
         smote = SMOTE(
-            random_state=self._config.smote_random_state,
-            k_neighbors=effective_k,
-            sampling_strategy=sampling_strategy
+            random_state=self._config.smote_random_state, k_neighbors=effective_k, sampling_strategy=sampling_strategy
         )
         X_resampled, y_resampled = smote.fit_resample(preprocessed_X, y)
 

@@ -3,11 +3,14 @@
 This service centralizes session management to eliminate direct session
 manipulation across controllers and provide type-safe access to session data.
 """
-from typing import Optional, Dict, Any
-from dataclasses import dataclass
-from flask import session
+
 import time
+from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
+
+from flask import session
+
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -26,46 +29,49 @@ class FormData:
         filter: Month filter value
         ml: ML enrichment flag
     """
-    filename: Optional[str] = None
-    config: Optional[str] = None
-    start_date: Optional[str] = None
-    end_date: Optional[str] = None
+
+    filename: str | None = None
+    config: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
     verbose: bool = False
-    filter: Optional[str] = None
+    filter: str | None = None
     ml: bool = False
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> 'FormData':
+    def from_dict(cls, data: dict[str, object]) -> "FormData":
         """Create FormData from dictionary.
 
         :param data: Dictionary with form data
         :returns: FormData instance
         :rtype: FormData
         """
+        # Session payloads hold these exact field shapes; casts keep the
+        # values untouched instead of re-validating them.
         return cls(
-            filename=data.get('filename'),
-            config=data.get('config'),
-            start_date=data.get('start_date'),
-            end_date=data.get('end_date'),
-            verbose=bool(data.get('verbose', False)),
-            filter=data.get('filter'),
-            ml=bool(data.get('ml', False))
+            filename=cast("str | None", data.get("filename")),
+            config=cast("str | None", data.get("config")),
+            start_date=cast("str | None", data.get("start_date")),
+            end_date=cast("str | None", data.get("end_date")),
+            verbose=bool(data.get("verbose", False)),
+            filter=cast("str | None", data.get("filter")),
+            ml=bool(data.get("ml", False)),
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, object]:
         """Convert FormData to dictionary.
 
         :returns: Dictionary with form data
         :rtype: Dict[str, Any]
         """
         return {
-            'filename': self.filename,
-            'config': self.config,
-            'start_date': self.start_date,
-            'end_date': self.end_date,
-            'verbose': self.verbose,
-            'filter': self.filter,
-            'ml': self.ml
+            "filename": self.filename,
+            "config": self.config,
+            "start_date": self.start_date,
+            "end_date": self.end_date,
+            "verbose": self.verbose,
+            "filter": self.filter,
+            "ml": self.ml,
         }
 
 
@@ -84,19 +90,19 @@ class SessionService:
         SESSION_KEY_TABLE_DATA: Key for storing table data
     """
 
-    SESSION_KEY_FORM_DATA = 'form_data'
-    SESSION_KEY_RESULT = 'result'
-    SESSION_KEY_TABLE_DATA = 'table_data'
-    SESSION_KEY_UPLOADED_FILES = 'uploaded_files'
+    SESSION_KEY_FORM_DATA = "form_data"
+    SESSION_KEY_RESULT = "result"
+    SESSION_KEY_TABLE_DATA = "table_data"
+    SESSION_KEY_UPLOADED_FILES = "uploaded_files"
 
-    def store_form_data(self, form_data: Dict[str, Any]) -> None:
+    def store_form_data(self, form_data: dict[str, object]) -> None:
         """Store form data in session.
 
         :param form_data: Dictionary containing form data
         """
         session[self.SESSION_KEY_FORM_DATA] = form_data
 
-    def retrieve_form_data(self) -> Optional[FormData]:
+    def retrieve_form_data(self) -> FormData | None:
         """Retrieve form data from session.
 
         :returns: FormData object if available, None otherwise
@@ -139,12 +145,12 @@ class SessionService:
         uploaded_files[file_path] = time.time() + ttl
         session[self.SESSION_KEY_UPLOADED_FILES] = uploaded_files
 
-    def get_uploaded_file_references(self) -> Dict[str, float]:
+    def get_uploaded_file_references(self) -> dict[str, float]:
         """Get uploaded file references with their expiry times.
 
         :returns: Dictionary of file_path: expiry_timestamp
         """
-        result: Dict[str, float] = session.get(self.SESSION_KEY_UPLOADED_FILES, {})
+        result: dict[str, float] = session.get(self.SESSION_KEY_UPLOADED_FILES, {})
         return result
 
     def cleanup_expired_file_references(self, upload_folder: str) -> None:
@@ -168,9 +174,11 @@ class SessionService:
                             path.rmdir()
                         else:
                             path.unlink()
-                except Exception as e:
-                    logger.error(f"Failed to remove expired file {path}: {e}",
-                                extra={'context': {'file_path': str(path), 'error': str(e)}})
+                except Exception as e:  # noqa: BLE001 - cleanup must continue past individual failures
+                    logger.error(
+                        f"Failed to remove expired file {path}: {e}",
+                        extra={"context": {"file_path": str(path), "error": str(e)}},
+                    )
                 finally:
                     uploaded_files.pop(file_path, None)
 

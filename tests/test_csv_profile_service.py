@@ -3,12 +3,13 @@
 This module tests the CsvProfileService which provides business logic
 for managing CSV profiles.
 """
+
 import pytest
 
-from whatsthedamage.services.csv_profile_service import CsvProfileService
-from whatsthedamage.config.csv_profiles import CsvProfile, AVAILABLE_CSV_PROFILES
-from whatsthedamage.config.config import CsvConfig, AppConfig
+from whatsthedamage.config.config import AppConfig, CsvConfig
+from whatsthedamage.config.csv_profiles import AVAILABLE_CSV_PROFILES, CsvProfile
 from whatsthedamage.config.ml_config import MLConfig
+from whatsthedamage.services.csv_profile_service import CsvProfileService
 
 
 @pytest.fixture
@@ -122,22 +123,14 @@ class TestConfigCreation:
         config = csv_profile_service.create_config_from_profile(profile_id="kh-hu")
         assert isinstance(config, AppConfig)
         # csv field removed from AppConfig - config no longer contains csv settings
-        assert config.enabled_statistical_algorithms == ['iqr', 'pareto']
+        assert config.enabled_statistical_algorithms == ["iqr", "pareto"]
         assert config.cache_ttl == 1800
         assert isinstance(config.ml_config, MLConfig)
 
     def test_create_config_from_custom_profile(self, csv_profile_service):
         """Test creating AppConfig from a custom profile object."""
-        csv_config = CsvConfig(
-            dialect="excel-tab",
-            delimiter="\t",
-            date_attribute_format="%Y.%m.%d"
-        )
-        custom_profile = CsvProfile(
-            id="custom",
-            name="Custom",
-            csv_config=csv_config
-        )
+        csv_config = CsvConfig(dialect="excel-tab", delimiter="\t", date_attribute_format="%Y.%m.%d")
+        custom_profile = CsvProfile(id="custom", name="Custom", csv_config=csv_config)
         config = csv_profile_service.create_config_from_profile(custom_profile=custom_profile)
         # csv field removed from AppConfig - config no longer contains csv settings
         assert isinstance(config, AppConfig)

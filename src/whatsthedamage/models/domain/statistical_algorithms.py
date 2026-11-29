@@ -3,29 +3,31 @@
 This module contains the Strategy Pattern implementation for various
 statistical analysis algorithms used to identify patterns in transaction data.
 """
+
 from abc import ABC, abstractmethod
-from typing import Dict
+
 import numpy as np
 from scipy import stats
+
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
 
 class StatisticalAlgorithm(ABC):
     """Abstract base class for statistical algorithms."""
 
     def __init__(self) -> None:
         """Initialize algorithm."""
-        pass
 
     @abstractmethod
-    def analyze(self, data: Dict[str, float]) -> Dict[str, str]:
+    def analyze(self, data: dict[str, float]) -> dict[str, str]:
         """Analyze the data and return highlight metadata.
 
         :param data: Dictionary with keys as identifiers and values as amounts.
         :return: Dictionary with keys as identifiers and values as highlight types (e.g., 'outlier', 'pareto').
         """
-        pass
+
 
 class IQROutlierDetection(StatisticalAlgorithm):
     """IQR-based outlier detection algorithm."""
@@ -34,7 +36,7 @@ class IQROutlierDetection(StatisticalAlgorithm):
         """Initialize algorithm."""
         super().__init__()
 
-    def analyze(self, data: Dict[str, float]) -> Dict[str, str]:
+    def analyze(self, data: dict[str, float]) -> dict[str, str]:
         """Detect outliers using Interquartile Range method.
 
         Args:
@@ -43,13 +45,15 @@ class IQROutlierDetection(StatisticalAlgorithm):
         Returns:
             Dictionary with keys as identifiers and values as 'outlier' for detected outliers
         """
-        highlights: Dict[str, str] = {}
+        highlights: dict[str, str] = {}
         amounts = list(data.values())
         keys = list(data.keys())
 
         # Validate dataset size and warn/return early for small datasets
         if not amounts or len(amounts) < 4:
-            logger.warning("Not enough data. IQR outlier detection requires at least 4 data points for meaningful results.")
+            logger.warning(
+                "Not enough data. IQR outlier detection requires at least 4 data points for meaningful results."
+            )
             return highlights
 
         # Warn for very small datasets
@@ -65,9 +69,10 @@ class IQROutlierDetection(StatisticalAlgorithm):
 
         for key, amount in zip(keys, amounts):
             if amount < lower_bound or amount > upper_bound:
-                highlights[key] = 'outlier'
+                highlights[key] = "outlier"
 
         return highlights
+
 
 class ParetoAnalysis(StatisticalAlgorithm):
     """Pareto analysis for identifying top contributors."""
@@ -76,7 +81,7 @@ class ParetoAnalysis(StatisticalAlgorithm):
         """Initialize algorithm."""
         super().__init__()
 
-    def analyze(self, data: Dict[str, float]) -> Dict[str, str]:
+    def analyze(self, data: dict[str, float]) -> dict[str, str]:
         """Identify top contributors using Pareto 80/20 rule.
 
         Args:
@@ -85,7 +90,7 @@ class ParetoAnalysis(StatisticalAlgorithm):
         Returns:
             Dictionary with keys as identifiers and values as 'pareto' for top contributors
         """
-        highlights: Dict[str, str] = {}
+        highlights: dict[str, str] = {}
         # Convert to list of (key, amount) tuples
         items = [(key, abs(amount)) for key, amount in data.items()]
 
@@ -105,10 +110,10 @@ class ParetoAnalysis(StatisticalAlgorithm):
         for key, amount in items:
             cumulative += amount
             if cumulative < 0.8 * total:  # 80% rule - use < instead of <=
-                highlights[key] = 'pareto'
+                highlights[key] = "pareto"
             else:
                 # Include the item that pushes us over 80%
-                highlights[key] = 'pareto'
+                highlights[key] = "pareto"
                 break
 
         return highlights

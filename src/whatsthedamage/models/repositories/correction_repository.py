@@ -4,8 +4,6 @@ Provides data access for Correction entities using SQLAlchemy ORM.
 Implements the repository pattern for correction persistence and retrieval.
 """
 
-from datetime import datetime, UTC
-from typing import Any, Optional, cast
 from sqlalchemy import func
 from sqlalchemy.orm import Session as SqlAlchemySession
 
@@ -33,7 +31,7 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             session.add(correction)
             return correction
 
-    def find_by_id(self, correction_id: int) -> Optional[CorrectionDB]:
+    def find_by_id(self, correction_id: int) -> CorrectionDB | None:
         """Find correction by ID.
 
         Args:
@@ -43,15 +41,15 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             Correction entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(CorrectionDB).filter(  # type: ignore[no-any-return]
-                CorrectionDB.id == correction_id
-            ).first()
+            return (
+                session.query(CorrectionDB)
+                .filter(  # type: ignore[no-any-return]
+                    CorrectionDB.id == correction_id
+                )
+                .first()
+            )
 
-    def find_by_user_and_id(
-        self,
-        user_id: int,
-        correction_id: int
-    ) -> Optional[CorrectionDB]:
+    def find_by_user_and_id(self, user_id: int, correction_id: int) -> CorrectionDB | None:
         """Find a correction by ID, scoped to the owning user.
 
         Args:
@@ -63,16 +61,15 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             None otherwise.
         """
         with self._read() as session:
-            return session.query(CorrectionDB).filter(  # type: ignore[no-any-return]
-                CorrectionDB.user_id == user_id,
-                CorrectionDB.id == correction_id
-            ).first()
+            return (
+                session.query(CorrectionDB)
+                .filter(  # type: ignore[no-any-return]
+                    CorrectionDB.user_id == user_id, CorrectionDB.id == correction_id
+                )
+                .first()
+            )
 
-    def find_by_user_and_original_partner(
-        self,
-        user_id: int,
-        original_partner: str
-    ) -> Optional[CorrectionDB]:
+    def find_by_user_and_original_partner(self, user_id: int, original_partner: str) -> CorrectionDB | None:
         """Find correction by user and original_partner (case-insensitive).
 
         Performs case-insensitive lookup by comparing lowercase versions
@@ -86,10 +83,14 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             Correction entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(CorrectionDB).filter(  # type: ignore[no-any-return]
-                CorrectionDB.user_id == user_id,
-                func.lower(CorrectionDB.original_partner) == original_partner.lower()
-            ).first()
+            return (
+                session.query(CorrectionDB)
+                .filter(  # type: ignore[no-any-return]
+                    CorrectionDB.user_id == user_id,
+                    func.lower(CorrectionDB.original_partner) == original_partner.lower(),
+                )
+                .first()
+            )
 
     def find_by_user_id(self, user_id: int) -> list[CorrectionDB]:
         """Find all corrections for a user.
@@ -101,9 +102,14 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             List of Correction entities for the user.
         """
         with self._read() as session:
-            return session.query(CorrectionDB).filter(  # type: ignore[no-any-return]
-                CorrectionDB.user_id == user_id
-            ).order_by(CorrectionDB.original_partner.asc()).all()
+            return (
+                session.query(CorrectionDB)
+                .filter(  # type: ignore[no-any-return]
+                    CorrectionDB.user_id == user_id
+                )
+                .order_by(CorrectionDB.original_partner.asc())
+                .all()
+            )
 
     def find_all_by_user(self, user_id: int) -> list[CorrectionDB]:
         """Find all corrections for a user without closing the session.
@@ -119,11 +125,15 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             List of Correction entities for the user.
         """
         session = self._get_session()
-        return session.query(CorrectionDB).filter(  # type: ignore[no-any-return]
-            CorrectionDB.user_id == user_id
-        ).all()
+        return (
+            session.query(CorrectionDB)
+            .filter(  # type: ignore[no-any-return]
+                CorrectionDB.user_id == user_id
+            )
+            .all()
+        )
 
-    def update(self, correction_id: int, **kwargs: Any) -> bool:
+    def update(self, correction_id: int, **kwargs: object) -> bool:
         """Update a correction.
 
         Args:
@@ -134,9 +144,7 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             True if correction was found and updated, False otherwise.
         """
         with self._write() as session:
-            correction = session.query(CorrectionDB).filter(
-                CorrectionDB.id == correction_id
-            ).first()
+            correction = session.query(CorrectionDB).filter(CorrectionDB.id == correction_id).first()
             if correction:
                 for key, value in kwargs.items():
                     setattr(correction, key, value)
@@ -153,9 +161,7 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             True if correction was found and deleted, False otherwise.
         """
         with self._write() as session:
-            correction = session.query(CorrectionDB).filter(
-                CorrectionDB.id == correction_id
-            ).first()
+            correction = session.query(CorrectionDB).filter(CorrectionDB.id == correction_id).first()
             if correction:
                 session.delete(correction)
                 return True
@@ -171,14 +177,10 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
             Number of corrections deleted.
         """
         with self._write() as session:
-            result = session.query(CorrectionDB).filter(
-                CorrectionDB.user_id == user_id
-            ).delete()
+            result = session.query(CorrectionDB).filter(CorrectionDB.user_id == user_id).delete()
             return result  # type: ignore[no-any-return]
 
-    def delete_by_user_id_in_session(
-        self, session: SqlAlchemySession, user_id: int
-    ) -> int:
+    def delete_by_user_id_in_session(self, session: SqlAlchemySession, user_id: int) -> int:
         """Delete a user's corrections inside an existing session.
 
         The caller owns the session and controls commit and rollback,
@@ -191,7 +193,5 @@ class SqlAlchemyCorrectionRepository(SqlAlchemyBaseRepository[CorrectionDB]):
         Returns:
             Number of corrections deleted.
         """
-        result = session.query(CorrectionDB).filter(
-            CorrectionDB.user_id == user_id
-        ).delete()
+        result = session.query(CorrectionDB).filter(CorrectionDB.user_id == user_id).delete()
         return result  # type: ignore[no-any-return]

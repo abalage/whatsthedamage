@@ -3,15 +3,15 @@
 This module tests the csv_profiles module which contains pre-defined
 CSV profiles for various banks.
 """
-import pytest
+
+from whatsthedamage.config.config import CsvConfig
 from whatsthedamage.config.csv_profiles import (
-    CsvProfile,
     AVAILABLE_CSV_PROFILES,
+    CsvProfile,
+    get_all_csv_profiles,
     get_csv_profile_by_id,
     get_default_csv_profile,
-    get_all_csv_profiles
 )
-from whatsthedamage.config.config import CsvConfig
 
 
 class TestCsvProfile:
@@ -30,14 +30,10 @@ class TestCsvProfile:
                 "amount": "Amount",
                 "currency": "Currency",
                 "account": "Account",
-                "notice": "Memo"
-            }
+                "notice": "Memo",
+            },
         )
-        profile = CsvProfile(
-            id="test-bank",
-            name="Test Bank",
-            csv_config=csv_config
-        )
+        profile = CsvProfile(id="test-bank", name="Test Bank", csv_config=csv_config)
         assert profile.id == "test-bank"
         assert profile.name == "Test Bank"
         assert profile.description == ""
@@ -47,18 +43,14 @@ class TestCsvProfile:
 
     def test_csv_profile_with_optional_fields(self):
         """Test creating a CsvProfile with all optional fields."""
-        csv_config = CsvConfig(
-            dialect="excel-tab",
-            delimiter="\t",
-            date_attribute_format="%Y.%m.%d"
-        )
+        csv_config = CsvConfig(dialect="excel-tab", delimiter="\t", date_attribute_format="%Y.%m.%d")
         profile = CsvProfile(
             id="test-bank",
             name="Test Bank",
             description="A test bank profile",
             version="2.0",
             csv_config=csv_config,
-            is_default=True
+            is_default=True,
         )
         assert profile.description == "A test bank profile"
         assert profile.version == "2.0"
@@ -130,8 +122,9 @@ class TestProfileList:
             assert profile.csv_config.date_attribute_format is not None
             assert profile.csv_config.attribute_mapping is not None
             for key in required_mapping_keys:
-                assert key in profile.csv_config.attribute_mapping, \
+                assert key in profile.csv_config.attribute_mapping, (
                     f"Profile {profile.id} missing required mapping key: {key}"
+                )
 
 
 class TestProfileConfiguration:
@@ -145,5 +138,3 @@ class TestProfileConfiguration:
         assert profile.csv_config.delimiter == "\t"
         assert profile.csv_config.date_attribute_format == "%Y.%m.%d"
         assert "könyvelés dátuma" in profile.csv_config.attribute_mapping.values()
-
-

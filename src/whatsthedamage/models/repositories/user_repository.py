@@ -4,9 +4,10 @@ Provides data access for User entities using SQLAlchemy ORM.
 Implements the repository pattern for user account management.
 """
 
-from datetime import datetime, UTC
-from typing import Any, Optional, cast
-from sqlalchemy import func
+from datetime import UTC, datetime
+from typing import cast
+
+from sqlalchemy import Column, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as SqlAlchemySession
 
@@ -22,12 +23,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
     using SQLAlchemy ORM.
     """
 
-    def create(
-        self,
-        username: str,
-        password_hash: str,
-        recovery_code_hash: str
-    ) -> UserDB:
+    def create(self, username: str, password_hash: str, recovery_code_hash: str) -> UserDB:
         """Create a new user in the database.
 
         Args:
@@ -43,9 +39,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
         """
         with self._write() as session:
             # Check if username already exists
-            existing = session.query(UserDB).filter(
-                UserDB.username == username
-            ).first()
+            existing = session.query(UserDB).filter(UserDB.username == username).first()
             if existing:
                 raise ValueError(f"Username '{username}' already exists")
 
@@ -53,12 +47,12 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
                 username=username,
                 password_hash=password_hash,
                 recovery_code_hash=recovery_code_hash,
-                created_at=datetime.now(UTC)
+                created_at=datetime.now(UTC),
             )
             session.add(user)
             return user
 
-    def find_by_username(self, username: str) -> Optional[UserDB]:
+    def find_by_username(self, username: str) -> UserDB | None:
         """Find user by username, including pending registrations.
 
         Args:
@@ -68,11 +62,15 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             User entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(UserDB).filter(  # type: ignore[no-any-return]
-                UserDB.username == username
-            ).first()
+            return (
+                session.query(UserDB)
+                .filter(  # type: ignore[no-any-return]
+                    UserDB.username == username
+                )
+                .first()
+            )
 
-    def find_confirmed_by_username(self, username: str) -> Optional[UserDB]:
+    def find_confirmed_by_username(self, username: str) -> UserDB | None:
         """Find a confirmed (fully registered) user by username.
 
         Pending registrations (registration_confirmed_at IS NULL) are
@@ -86,10 +84,13 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             User entity if a confirmed user is found, None otherwise.
         """
         with self._read() as session:
-            return session.query(UserDB).filter(  # type: ignore[no-any-return]
-                UserDB.username == username,
-                UserDB.registration_confirmed_at.isnot(None)
-            ).first()
+            return (
+                session.query(UserDB)
+                .filter(  # type: ignore[no-any-return]
+                    UserDB.username == username, UserDB.registration_confirmed_at.isnot(None)
+                )
+                .first()
+            )
 
     def create_pending(
         self,
@@ -97,7 +98,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
         password_hash: str,
         recovery_code_hash: str,
         pending_token_hash: str,
-        pending_expires_at: datetime
+        pending_expires_at: datetime,
     ) -> UserDB:
         """Create a pending registration row (two-phase registration).
 
@@ -125,24 +126,23 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
         """
         with self._write() as session:
             now = datetime.now(UTC)
-            existing = session.query(UserDB).filter(
-                UserDB.username == username
-            ).first()
+            existing = session.query(UserDB).filter(UserDB.username == username).first()
             if existing is not None:
-                if existing.registration_confirmed_at is not None:
+                if cast("datetime | None", existing.registration_confirmed_at) is not None:
                     raise ValueError(f"Username '{username}' already exists")
-                expires_at = (
-                    DateConverter.ensure_utc(existing.pending_expires_at)
-                    if existing.pending_expires_at is not None else None
-                )
+                # The pre-2.0 ORM Column descriptors are typed as Column[X]
+                # instead of the runtime value types, so reads/writes on
+                # nullable attributes need narrow casts.
+                pending_expires = cast("datetime | None", existing.pending_expires_at)
+                expires_at = DateConverter.ensure_utc(pending_expires) if pending_expires is not None else None
                 if expires_at is not None and expires_at <= now:
                     # Expired pending row: reuse it in place
-                    existing.password_hash = password_hash
-                    existing.recovery_code_hash = recovery_code_hash
-                    existing.pending_token_hash = pending_token_hash
-                    existing.pending_expires_at = pending_expires_at
-                    existing.created_at = cast(Any, now)
-                    return cast(UserDB, existing)
+                    existing.password_hash = cast(Column[str], password_hash)
+                    existing.recovery_code_hash = cast(Column[str], recovery_code_hash)
+                    existing.pending_token_hash = cast(Column[str], pending_token_hash)
+                    existing.pending_expires_at = cast(Column[datetime], pending_expires_at)
+                    existing.created_at = cast(Column[datetime], now)
+                    return existing
                 raise ValueError(f"Username '{username}' already exists")
 
             user = UserDB(
@@ -152,7 +152,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
                 created_at=now,
                 registration_confirmed_at=None,
                 pending_token_hash=pending_token_hash,
-                pending_expires_at=pending_expires_at
+                pending_expires_at=pending_expires_at,
             )
             session.add(user)
             try:
@@ -164,9 +164,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
                 raise ValueError(f"Username '{username}' already exists")
             return user
 
-    def find_pending_by_token_hash(
-        self, token_hash: str, now: datetime
-    ) -> Optional[UserDB]:
+    def find_pending_by_token_hash(self, token_hash: str, now: datetime) -> UserDB | None:
         """Find an unexpired pending registration by token hash.
 
         Args:
@@ -178,11 +176,15 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             The pending User entity if found and unexpired, else None.
         """
         with self._read() as session:
-            return session.query(UserDB).filter(  # type: ignore[no-any-return]
-                UserDB.pending_token_hash == token_hash,
-                UserDB.registration_confirmed_at.is_(None),
-                UserDB.pending_expires_at > now
-            ).first()
+            return (
+                session.query(UserDB)
+                .filter(  # type: ignore[no-any-return]
+                    UserDB.pending_token_hash == token_hash,
+                    UserDB.registration_confirmed_at.is_(None),
+                    UserDB.pending_expires_at > now,
+                )
+                .first()
+            )
 
     def confirm_pending(self, user_id: int, confirmed_at: datetime) -> bool:
         """Confirm a pending registration, making it a real account.
@@ -202,19 +204,23 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             already confirmed, expired, or does not exist.
         """
         with self._write() as session:
-            result = session.query(UserDB).filter(
-                UserDB.id == user_id,
-                UserDB.registration_confirmed_at.is_(None),
-                UserDB.pending_expires_at > confirmed_at
-            ).update(
-                {
-                    'registration_confirmed_at': confirmed_at,
-                    'pending_token_hash': None,
-                    'pending_expires_at': None,
-                },
-                synchronize_session=False
+            result = (
+                session.query(UserDB)
+                .filter(
+                    UserDB.id == user_id,
+                    UserDB.registration_confirmed_at.is_(None),
+                    UserDB.pending_expires_at > confirmed_at,
+                )
+                .update(
+                    {
+                        "registration_confirmed_at": confirmed_at,
+                        "pending_token_hash": None,
+                        "pending_expires_at": None,
+                    },
+                    synchronize_session=False,
+                )
             )
-            updated = cast(int, result)
+            updated: int = result
             return updated > 0
 
     def delete_expired_pending(self, now: datetime) -> int:
@@ -228,14 +234,18 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             Number of pending rows deleted.
         """
         with self._write() as session:
-            deleted = cast(int, session.query(UserDB).filter(
-                UserDB.registration_confirmed_at.is_(None),
-                UserDB.pending_expires_at.isnot(None),
-                UserDB.pending_expires_at <= now
-            ).delete(synchronize_session=False))
+            deleted: int = (
+                session.query(UserDB)
+                .filter(
+                    UserDB.registration_confirmed_at.is_(None),
+                    UserDB.pending_expires_at.isnot(None),
+                    UserDB.pending_expires_at <= now,
+                )
+                .delete(synchronize_session=False)
+            )
             return deleted
 
-    def find_by_id(self, user_id: int) -> Optional[UserDB]:
+    def find_by_id(self, user_id: int) -> UserDB | None:
         """Find user by ID.
 
         Args:
@@ -245,9 +255,13 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             User entity if found, None otherwise.
         """
         with self._read() as session:
-            return session.query(UserDB).filter(  # type: ignore[no-any-return]
-                UserDB.id == user_id
-            ).first()
+            return (
+                session.query(UserDB)
+                .filter(  # type: ignore[no-any-return]
+                    UserDB.id == user_id
+                )
+                .first()
+            )
 
     def update_last_login(self, user_id: int) -> None:
         """Update user's last login timestamp.
@@ -256,12 +270,9 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             user_id: User identifier.
         """
         with self._write() as session:
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
-                user.last_login_at = cast(Any, datetime.now(UTC))
-
+                user.last_login_at = cast(Column[datetime], datetime.now(UTC))
 
     def set_opt_in_sharing(self, user_id: int, opt_in_sharing: bool) -> bool:
         """Set user's correction sharing opt-in preference.
@@ -280,17 +291,15 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             was not found.
         """
         with self._write() as session:
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
                 now = datetime.now(UTC)
-                user.opt_in_sharing = cast(Any, opt_in_sharing)
+                user.opt_in_sharing = cast(Column[bool], opt_in_sharing)
                 if opt_in_sharing:
-                    user.opted_in_at = cast(Any, now)
-                    user.opted_out_at = cast(Any, None)
+                    user.opted_in_at = cast(Column[datetime], now)
+                    user.opted_out_at = cast(Column[datetime], None)
                 else:
-                    user.opted_out_at = cast(Any, now)
+                    user.opted_out_at = cast(Column[datetime], now)
                 return True
             return False
 
@@ -309,18 +318,13 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             ValueError: If the username is already taken.
         """
         with self._write() as session:
-            existing = session.query(UserDB).filter(
-                UserDB.username == username,
-                UserDB.id != user_id
-            ).first()
+            existing = session.query(UserDB).filter(UserDB.username == username, UserDB.id != user_id).first()
             if existing:
                 raise ValueError(f"Username '{username}' already exists")
 
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
-                user.username = cast(Any, username)
+                user.username = cast(Column[str], username)
                 return True
             return False
 
@@ -336,19 +340,17 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             was not found.
         """
         with self._write() as session:
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
-                user.password_hash = cast(Any, new_password_hash)
+                user.password_hash = cast(Column[str], new_password_hash)
                 return True
             return False
 
     def update_credentials(
         self,
         user_id: int,
-        new_password_hash: Optional[str] = None,
-        new_recovery_code_hash: Optional[str] = None,
+        new_password_hash: str | None = None,
+        new_recovery_code_hash: str | None = None,
     ) -> bool:
         """Atomically update password and/or recovery code hashes for a user.
 
@@ -369,22 +371,17 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             Exception: On database errors (rollback performed automatically).
         """
         with self._write() as session:
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
                 if new_password_hash is not None:
-                    user.password_hash = cast(Any, new_password_hash)
+                    user.password_hash = cast(Column[str], new_password_hash)
                 if new_recovery_code_hash is not None:
-                    user.recovery_code_hash = cast(Any, new_recovery_code_hash)
+                    user.recovery_code_hash = cast(Column[str], new_recovery_code_hash)
                 return True
             return False
 
     def update_password_and_recovery_code(
-        self,
-        user_id: int,
-        new_password_hash: str,
-        new_recovery_code_hash: str
+        self, user_id: int, new_password_hash: str, new_recovery_code_hash: str
     ) -> bool:
         """Atomic update of both password and recovery code hashes for a user.
 
@@ -405,10 +402,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
         )
 
     def schedule_deletion(
-        self,
-        user_id: int,
-        scheduled_deletion_at: datetime,
-        revoke_shared_corrections: bool = False
+        self, user_id: int, scheduled_deletion_at: datetime, revoke_shared_corrections: bool = False
     ) -> bool:
         """Schedule the user's account deletion.
 
@@ -425,16 +419,10 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             was not found.
         """
         with self._write() as session:
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
-                user.scheduled_deletion_at = cast(
-                    Any, scheduled_deletion_at
-                )
-                user.revoke_shared_corrections = cast(
-                    Any, revoke_shared_corrections
-                )
+                user.scheduled_deletion_at = cast(Column[datetime], scheduled_deletion_at)
+                user.revoke_shared_corrections = cast(Column[bool], revoke_shared_corrections)
                 return True
             return False
 
@@ -449,12 +437,10 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             user was not found or had no deletion scheduled.
         """
         with self._write() as session:
-            user = session.query(UserDB).filter(
-                UserDB.id == user_id
-            ).first()
+            user = session.query(UserDB).filter(UserDB.id == user_id).first()
             if user and user.scheduled_deletion_at is not None:
-                user.scheduled_deletion_at = cast(Any, None)
-                user.revoke_shared_corrections = cast(Any, False)
+                user.scheduled_deletion_at = cast(Column[datetime], None)
+                user.revoke_shared_corrections = cast(Column[bool], False)
                 return True
             return False
 
@@ -468,10 +454,13 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             Users with a scheduled_deletion_at at or before now.
         """
         with self._read() as session:
-            return session.query(UserDB).filter(  # type: ignore[no-any-return]
-                UserDB.scheduled_deletion_at.isnot(None),
-                UserDB.scheduled_deletion_at <= now
-            ).all()
+            return (
+                session.query(UserDB)
+                .filter(  # type: ignore[no-any-return]
+                    UserDB.scheduled_deletion_at.isnot(None), UserDB.scheduled_deletion_at <= now
+                )
+                .all()
+            )
 
     def find_inactive_since(self, before: datetime) -> list[UserDB]:
         """Find users inactive since the given timestamp.
@@ -489,13 +478,14 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             Users whose last activity is at or before the cutoff.
         """
         with self._read() as session:
-            last_activity = func.coalesce(
-                UserDB.last_login_at, UserDB.created_at
+            last_activity = func.coalesce(UserDB.last_login_at, UserDB.created_at)
+            return (
+                session.query(UserDB)
+                .filter(  # type: ignore[no-any-return]
+                    last_activity <= before, UserDB.scheduled_deletion_at.is_(None)
+                )
+                .all()
             )
-            return session.query(UserDB).filter(  # type: ignore[no-any-return]
-                last_activity <= before,
-                UserDB.scheduled_deletion_at.is_(None)
-            ).all()
 
     def delete(self, user_id: int) -> bool:
         """Delete a user and all of their data.
@@ -515,9 +505,7 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
             result = self.delete_in_session(session, user_id)
             return result
 
-    def delete_in_session(
-        self, session: SqlAlchemySession, user_id: int
-    ) -> bool:
+    def delete_in_session(self, session: SqlAlchemySession, user_id: int) -> bool:
         """Delete a user inside an existing session.
 
         The caller owns the session and controls commit and rollback,
@@ -530,11 +518,8 @@ class SqlAlchemyUserRepository(SqlAlchemyBaseRepository[UserDB]):
         Returns:
             True if the user was found and deleted, False otherwise.
         """
-        user = session.query(UserDB).filter(
-            UserDB.id == user_id
-        ).first()
+        user = session.query(UserDB).filter(UserDB.id == user_id).first()
         if user:
             session.delete(user)
             return True
         return False
-

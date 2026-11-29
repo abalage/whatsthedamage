@@ -4,9 +4,8 @@ Provides secure token generation using Python's secrets module and
 SHA-256 hashing for storage. Only hashed tokens are stored in the database.
 """
 
-import secrets
 import hashlib
-from typing import Optional, Tuple
+import secrets
 
 
 class TokenService:
@@ -29,7 +28,7 @@ class TokenService:
         """
         self.default_length = default_length
 
-    def generate_token(self, length: Optional[int] = None) -> str:
+    def generate_token(self, length: int | None = None) -> str:
         """Generate a cryptographically secure random token.
 
         Uses secrets.token_urlsafe() for URL-safe base64 encoding.
@@ -67,10 +66,9 @@ class TokenService:
         """
         if not token:
             raise ValueError("Token cannot be empty")
-        return hashlib.sha256(token.encode('utf-8')).hexdigest()
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
-
-    def generate_token_and_hash(self, length: Optional[int] = None) -> Tuple[str, str]:
+    def generate_token_and_hash(self, length: int | None = None) -> tuple[str, str]:
         """Generate a token and its hash in one operation.
 
         Convenience method that generates a token and immediately
@@ -107,6 +105,5 @@ class TokenService:
             computed_hash = self.hash_token(token)
             # Use secrets.compare_digest for constant-time comparison
             return secrets.compare_digest(computed_hash, stored_hash)
-        except Exception:
+        except Exception:  # noqa: BLE001 - any failure means the token is invalid
             return False
-

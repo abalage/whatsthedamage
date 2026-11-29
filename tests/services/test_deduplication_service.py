@@ -5,8 +5,8 @@ Tests hash generation and duplicate detection functionality.
 
 import pytest
 
-from whatsthedamage.services.deduplication_service import DeduplicationService
 from tests.utils.transaction_test_factory import TransactionTestFactory
+from whatsthedamage.services.deduplication_service import DeduplicationService
 
 
 class TestDeduplicationService:
@@ -25,7 +25,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         assert hash_result is not None
@@ -47,7 +47,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         hash_2 = service.generate_dedup_hash(
@@ -56,7 +56,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         assert hash_1 == hash_2
@@ -69,7 +69,7 @@ class TestDeduplicationService:
             original_partner="MERCHANT_1",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         hash_2 = service.generate_dedup_hash(
@@ -78,7 +78,7 @@ class TestDeduplicationService:
             original_partner="MERCHANT_2",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         assert hash_1 != hash_2
@@ -91,7 +91,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         hash_2 = service.generate_dedup_hash(
@@ -100,7 +100,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-200.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         assert hash_1 != hash_2
@@ -113,7 +113,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         hash_2 = service.generate_dedup_hash(
@@ -122,7 +122,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         assert hash_1 != hash_2
@@ -135,7 +135,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         hash_2 = service.generate_dedup_hash(
@@ -144,7 +144,7 @@ class TestDeduplicationService:
             original_partner="TEST MERCHANT",
             amount=-100.0,
             currency="HUF",
-            account="ACCOUNT001"
+            account="ACCOUNT001",
         )
 
         assert hash_1 != hash_2

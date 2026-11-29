@@ -9,19 +9,20 @@ This service provides business logic for managing CSV profiles, including:
 The service follows the established dependency injection pattern and
 encapsulates all profile-related business logic.
 """
-from typing import Optional, List
+
 import yaml
 from pydantic import ValidationError
 
 from whatsthedamage.config import DEFAULT_CONFIG_PATH
+from whatsthedamage.config.config import AppConfig, CsvConfig, load_config
 from whatsthedamage.config.csv_profiles import (
     CsvProfile,
     get_csv_profile_by_id,
     get_default_csv_profile,
-    get_all_csv_profiles as get_all_csv_profiles_from_config
 )
-from whatsthedamage.config.config import AppConfig, CsvConfig, EnricherPatternSets, load_config
-from whatsthedamage.config.ml_config import MLConfig
+from whatsthedamage.config.csv_profiles import (
+    get_all_csv_profiles as get_all_csv_profiles_from_config,
+)
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,9 +46,9 @@ class CsvProfileService:
 
         Loads all available CSV profiles from the csv_profiles module.
         """
-        self._profiles: List[CsvProfile] = list(get_all_csv_profiles_from_config())
+        self._profiles: list[CsvProfile] = list(get_all_csv_profiles_from_config())
 
-    def get_profile_by_id(self, profile_id: str) -> Optional[CsvProfile]:
+    def get_profile_by_id(self, profile_id: str) -> CsvProfile | None:
         """Get a CSV profile by its unique identifier.
 
         Args:
@@ -58,7 +59,7 @@ class CsvProfileService:
         """
         return get_csv_profile_by_id(profile_id)
 
-    def get_all_profiles(self) -> List[CsvProfile]:
+    def get_all_profiles(self) -> list[CsvProfile]:
         """Get all available CSV profiles.
 
         Returns:
@@ -100,9 +101,7 @@ class CsvProfileService:
         except ValidationError as e:
             raise ValueError(f"Invalid CSV profile structure: {e}")
 
-    def validate_and_parse_profile_file(
-        self, file_path: str
-    ) -> CsvProfile:
+    def validate_and_parse_profile_file(self, file_path: str) -> CsvProfile:
         """Validate and parse YAML file to CsvProfile.
 
         Reads a YAML file from disk and validates it as a CSV profile.
@@ -118,7 +117,7 @@ class CsvProfileService:
             ValueError: If YAML is invalid or profile structure is invalid.
         """
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
             return self.validate_and_parse_profile(content)
         except FileNotFoundError:
@@ -126,9 +125,7 @@ class CsvProfileService:
             raise
 
     def create_config_from_profile(
-        self,
-        profile_id: Optional[str] = None,
-        custom_profile: Optional[CsvProfile] = None
+        self, profile_id: str | None = None, custom_profile: CsvProfile | None = None
     ) -> AppConfig:
         """Create AppConfig from profile with defaults for other settings.
 
@@ -160,10 +157,9 @@ class CsvProfileService:
             if not profile:
                 raise ValueError(f"CSV profile not found: {profile_id}")
         # Validate custom_profile if provided
-        elif custom_profile:
-            # If custom_profile is provided, we just validate it exists
-            if not isinstance(custom_profile, CsvProfile):
-                raise ValueError("custom_profile must be a CsvProfile object")
+        # If custom_profile is provided, we just validate it exists
+        elif custom_profile and not isinstance(custom_profile, CsvProfile):
+            raise ValueError("custom_profile must be a CsvProfile object")
 
         # Load default configuration from config.yml.default
         # CSV profiles only contain CSV parsing config, not enricher patterns,
@@ -172,9 +168,7 @@ class CsvProfileService:
         return load_config(DEFAULT_CONFIG_PATH)
 
     def get_csv_config_from_profile(
-        self,
-        profile_id: Optional[str] = None,
-        custom_profile: Optional[CsvProfile] = None
+        self, profile_id: str | None = None, custom_profile: CsvProfile | None = None
     ) -> CsvConfig:
         """Get CsvConfig from a profile.
 
@@ -201,10 +195,7 @@ class CsvProfileService:
             profile = self.get_default_profile()
             return profile.csv_config
 
-    def resolve_profile(
-        self,
-        profile_id: Optional[str] = None
-    ) -> CsvProfile:
+    def resolve_profile(self, profile_id: str | None = None) -> CsvProfile:
         """Resolve profile based on priority: profile ID > default.
 
         This method implements the configuration priority system for CSV

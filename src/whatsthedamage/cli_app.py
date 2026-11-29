@@ -1,19 +1,18 @@
 """CLI application entrypoint for whatsthedamage."""
-from typing import Dict
-from whatsthedamage.controllers.cli_controller import CLIController
-from whatsthedamage.services.service_container import create_service_container, ServiceContainer
+
+import sys
+
 from whatsthedamage.config.config import AppArgs
-from whatsthedamage.models.domain.dt_models import ProcessingResponse
+from whatsthedamage.controllers.cli_controller import CLIController
 from whatsthedamage.models.domain.account import Account
+from whatsthedamage.models.domain.dt_models import ProcessingResponse
+from whatsthedamage.services.service_container import ServiceContainer, create_service_container
 from whatsthedamage.utils.logging import configure_logging, get_logger
 
 logger = get_logger(__name__)
 
-def format_output(
-    dt_responses: Dict[str, Account],
-    args: AppArgs,
-    container: ServiceContainer
-) -> str:
+
+def format_output(dt_responses: dict[str, Account], args: AppArgs, container: ServiceContainer) -> str:
     """Format processed data for CLI output.
 
     Args:
@@ -27,10 +26,7 @@ def format_output(
     formatting_service = container.response_formatting_service
 
     return formatting_service.format_all_accounts_for_output(
-        dt_responses=dt_responses,
-        output_format=args.output_format,
-        output_file=args.output,
-        nowrap=args.nowrap
+        dt_responses=dt_responses, output_format=args.output_format, output_file=args.output, nowrap=args.nowrap
     )
 
 
@@ -61,11 +57,11 @@ def main() -> None:
             category_filter=args.filter,
             verbose=args.verbose,
             training_data=args.training_data,
-            csv_profile_id=args.csv_profile
+            csv_profile_id=args.csv_profile,
         )
 
         # Extract Account per account
-        dt_responses: Dict[str, Account] = result.data
+        dt_responses: dict[str, Account] = result.data
 
         # Format all accounts using service (handles multi-account iteration)
         output = format_output(dt_responses, args, container)
@@ -73,10 +69,10 @@ def main() -> None:
 
     except FileNotFoundError as e:
         logger.error(f"File not found: {e}")
-        exit(1)
-    except Exception as e:
+        sys.exit(1)
+    except Exception as e:  # noqa: BLE001 - CLI top-level error boundary
         logger.error(f"Error processing CSV: {e}")
-        exit(1)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

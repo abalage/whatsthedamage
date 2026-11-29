@@ -1,14 +1,15 @@
-# src/whatsthedamage/utils/data_loader.py
+"""JSON data loading utilities."""
+
 import json
-from typing import Any
+from typing import cast
+
 from whatsthedamage.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-def load_json_data(filepath: str) -> Any:
-    """
-    Load JSON data from a file.
+def load_json_data(filepath: str) -> "dict[str, object] | list[object]":
+    """Load JSON data from a file.
 
     Args:
         filepath: Path to the JSON file.
@@ -23,7 +24,8 @@ def load_json_data(filepath: str) -> Any:
     """
     try:
         with open(filepath, "r", encoding="utf-8") as f:
-            return json.load(f)
+            # The record-shaped JSON files loaded here are objects or arrays.
+            return cast("dict[str, object] | list[object]", json.load(f))
     except FileNotFoundError as e:
         error_msg = f"Error: File '{filepath}' not found."
         logger.error(error_msg)

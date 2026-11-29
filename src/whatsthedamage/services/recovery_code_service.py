@@ -5,12 +5,10 @@ used for account recovery when passwords are forgotten.
 """
 
 import secrets
-from typing import Optional
-
 
 # Characters for recovery codes - excluding similar-looking characters
 # (e.g., 0/O, 1/l/I, etc.)
-RECOVERY_CODE_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+RECOVERY_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 class RecoveryCodeService:
@@ -25,11 +23,7 @@ class RecoveryCodeService:
         characters: Character set for recovery codes.
     """
 
-    def __init__(
-        self,
-        code_length: int = 16,
-        characters: str = RECOVERY_CODE_CHARACTERS
-    ):
+    def __init__(self, code_length: int = 16, characters: str = RECOVERY_CODE_CHARACTERS):
         """Initialize RecoveryCodeService.
 
         Args:
@@ -49,10 +43,7 @@ class RecoveryCodeService:
         Returns:
             Alphanumeric recovery code string.
         """
-        return ''.join(
-            secrets.choice(self.characters)
-            for _ in range(self.code_length)
-        )
+        return "".join(secrets.choice(self.characters) for _ in range(self.code_length))
 
     def format_code(self, code: str) -> str:
         """Format a recovery code for display.
@@ -65,9 +56,7 @@ class RecoveryCodeService:
         Returns:
             Formatted recovery code (e.g., "ABCD-EFGH-IJKL-MNOP").
         """
-        return '-'.join(
-            code[i:i+4] for i in range(0, len(code), 4)
-        )
+        return "-".join(code[i : i + 4] for i in range(0, len(code), 4))
 
     def generate_and_format(self) -> str:
         """Generate and format a recovery code for display.
@@ -89,7 +78,4 @@ class RecoveryCodeService:
         Returns:
             Raw recovery code with formatting removed.
         """
-        return ''.join(
-            c for c in formatted_code.upper()
-            if c in self.characters
-        )
+        return "".join(c for c in formatted_code.upper() if c in self.characters)

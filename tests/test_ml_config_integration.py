@@ -1,7 +1,10 @@
 """Test ML configuration integration with AppConfig."""
+
 import tempfile
+
 import pytest
-from whatsthedamage.config.config import load_config, AppConfig
+
+from whatsthedamage.config.config import AppConfig, load_config
 
 
 def test_ml_config_default_values(ml_config):
@@ -20,11 +23,8 @@ def test_ml_config_custom_threshold(custom_ml_config):
 
 def test_appconfig_includes_ml_config(ml_config):
     """Test that AppConfig includes MLConfig with default values."""
-    app_config = AppConfig(
-        csv={},
-        enricher_pattern_sets={}
-    )
-    assert hasattr(app_config, 'ml_config')
+    app_config = AppConfig(csv={}, enricher_pattern_sets={})
+    assert hasattr(app_config, "ml_config")
     # Compare against the fixture value, not hardcoded value
     assert app_config.ml_config.ml_confidence_threshold == pytest.approx(ml_config.ml_confidence_threshold)
 
@@ -45,7 +45,7 @@ ml_config:
   calibration_method: isotonic
 """
 
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as f:
         f.write(yaml_content)
         config_path = f.name
 
@@ -56,6 +56,7 @@ ml_config:
         assert config.ml_config.calibration_method == "isotonic"
     finally:
         import os
+
         os.unlink(config_path)
 
 
@@ -71,7 +72,7 @@ enricher_pattern_sets:
   partner: {}
 """
 
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False) as f:
         f.write(yaml_content)
         config_path = f.name
 
@@ -82,4 +83,5 @@ enricher_pattern_sets:
         assert config.ml_config.enable_calibration
     finally:
         import os
+
         os.unlink(config_path)

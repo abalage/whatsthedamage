@@ -1,21 +1,24 @@
-"""
-Frontend SPA routes for serving Vue.js single-page application.
+"""Frontend SPA routes for serving Vue.js single-page application.
 
 This module provides a catch-all route that serves the index.html
 for all non-API paths, enabling the Vue SPA to handle client-side routing.
 """
 
-from flask import Blueprint, Response, send_from_directory, current_app, abort
 from pathlib import Path
 
-frontend_bp = Blueprint('frontend', __name__)
+from flask import Blueprint, Response, abort, current_app, send_from_directory
+
+from whatsthedamage.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+frontend_bp = Blueprint("frontend", __name__)
 
 
-@frontend_bp.route('/')
-@frontend_bp.route('/<path:path>')
-def serve_frontend(path: str = '') -> Response:
-    """
-    Catch-all route to serve the Vue SPA.
+@frontend_bp.route("/")
+@frontend_bp.route("/<path:path>")
+def serve_frontend(path: str = "") -> Response:
+    """Catch-all route to serve the Vue SPA.
 
     Serves index.html for all paths that don't match API routes,
     allowing the Vue router to handle client-side navigation.
@@ -36,24 +39,33 @@ def serve_frontend(path: str = '') -> Response:
     """
     # Defense-in-depth: reject source map requests regardless of how
     # the dist folder got populated
-    if path.endswith('.map'):
+    if path.endswith(".map"):
         abort(404)
 
     # List of file extensions that should be served as static assets
     static_extensions = {
-        '.js', '.css', '.ico', '.png', '.jpg', '.jpeg', '.gif',
-        '.svg', '.woff', '.woff2', '.ttf', '.json'
+        ".js",
+        ".css",
+        ".ico",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".svg",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".json",
     }
 
     # Get the static folder for frontend assets
     static_folder = current_app.config.get(
-        'FRONTEND_STATIC_FOLDER',
-        str(Path(current_app.root_path) / 'view' / 'static' / 'dist')
+        "FRONTEND_STATIC_FOLDER", str(Path(current_app.root_path) / "view" / "static" / "dist")
     )
 
     # If path ends with '/' or is empty, serve index.html
-    if path.endswith('/') or not path:
-        return send_from_directory(static_folder, 'index.html')
+    if path.endswith("/") or not path:
+        return send_from_directory(static_folder, "index.html")
 
     # Check if the path refers to an existing file in the static folder
     file_path = Path(static_folder) / path
@@ -66,8 +78,8 @@ def serve_frontend(path: str = '') -> Response:
     if any(path.endswith(ext) for ext in static_extensions):
         try:
             return send_from_directory(static_folder, path)
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 - fall back to SPA index for any asset error
+            logger.debug("Static asset %r could not be served; falling back to SPA index", path)
 
     # Otherwise, serve index.html for SPA routing
-    return send_from_directory(static_folder, 'index.html')
+    return send_from_directory(static_folder, "index.html")

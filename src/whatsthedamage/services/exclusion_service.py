@@ -4,10 +4,12 @@ This service handles the configuration and application of category exclusions
 for statistical algorithms. It supports both default exclusions (from configuration)
 and user-defined exclusions (session-based).
 """
+
 import json
-from typing import Dict, List, Optional, Any
 from pathlib import Path
+
 from whatsthedamage.config import DEFAULT_EXCLUSIONS_PATH
+
 
 class ExclusionService:
     """Service for managing category exclusions in statistical analysis.
@@ -15,7 +17,7 @@ class ExclusionService:
     Supports algorithm-specific exclusions and user customizations.
     """
 
-    def __init__(self, exclusions_path: Optional[str] = None):
+    def __init__(self, exclusions_path: str | None = None):
         """Initialize the exclusion service.
 
         Args:
@@ -23,9 +25,9 @@ class ExclusionService:
         """
         self.exclusions_path = exclusions_path or DEFAULT_EXCLUSIONS_PATH
         self.default_exclusions = self._load_default_exclusions()
-        self.user_exclusions: Dict[str, List[str]] = {}
+        self.user_exclusions: dict[str, list[str]] = {}
 
-    def _load_default_exclusions(self) -> Dict[str, List[str]]:
+    def _load_default_exclusions(self) -> dict[str, list[str]]:
         """Load default exclusions from JSON configuration file.
 
         Returns:
@@ -35,16 +37,16 @@ class ExclusionService:
         try:
             config_path = Path(self.exclusions_path)
             if config_path.exists():
-                with open(config_path, 'r', encoding='utf-8') as f:
+                with open(config_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     # Ensure we have the expected structure
                     if isinstance(data, dict):
                         return self._normalize_exclusions(data)
-        except (json.JSONDecodeError, IOError, OSError):
+        except (json.JSONDecodeError, OSError):
             pass
         return {}
 
-    def _normalize_exclusions(self, raw_data: Dict[str, Any]) -> Dict[str, List[str]]:
+    def _normalize_exclusions(self, raw_data: dict[str, object]) -> dict[str, list[str]]:
         """Normalize raw exclusion data to ensure proper structure.
 
         Args:
@@ -56,17 +58,18 @@ class ExclusionService:
         normalized = {}
 
         # Handle 'default' key
-        if 'default' in raw_data and isinstance(raw_data['default'], list):
-            normalized['default'] = [str(item) for item in raw_data['default']]
+        if "default" in raw_data and isinstance(raw_data["default"], list):
+            normalized["default"] = [str(item) for item in raw_data["default"]]
 
         # Handle algorithm-specific keys
-        for algo in ['iqr', 'pareto']:
-            if algo in raw_data and isinstance(raw_data[algo], list):
-                normalized[algo] = [str(item) for item in raw_data[algo]]
+        for algo in ["iqr", "pareto"]:
+            algo_exclusions = raw_data.get(algo)
+            if isinstance(algo_exclusions, list):
+                normalized[algo] = [str(item) for item in algo_exclusions]
 
         return normalized
 
-    def get_exclusions(self, algorithm: str | None = None) -> List[str]:
+    def get_exclusions(self, algorithm: str | None = None) -> list[str]:
         """Get exclusions for specific algorithm or all algorithms.
 
         Args:
@@ -89,7 +92,7 @@ class ExclusionService:
             all_exclusions.extend(excl_list)
         return list(set(all_exclusions))
 
-    def set_user_exclusions(self, algorithm: str, exclusions: List[str]) -> None:
+    def set_user_exclusions(self, algorithm: str, exclusions: list[str]) -> None:
         """Set user-defined exclusions for a specific algorithm.
 
         Args:
@@ -97,13 +100,14 @@ class ExclusionService:
             exclusions: List of category names to exclude
         """
         if not isinstance(exclusions, list):
-            raise ValueError("Exclusions must be a list of strings")
+            # ValueError (not TypeError) because callers/tests expect it for this type check
+            raise ValueError("Exclusions must be a list of strings")  # noqa: TRY004
 
         # Normalize to strings
         normalized_exclusions = [str(excl) for excl in exclusions]
         self.user_exclusions[algorithm] = normalized_exclusions
 
-    def clear_user_exclusions(self, algorithm: Optional[str] = None) -> None:
+    def clear_user_exclusions(self, algorithm: str | None = None) -> None:
         """Clear user-defined exclusions.
 
         Args:
@@ -130,13 +134,10 @@ class ExclusionService:
         exclusions = self.get_exclusions(algorithm)
         return str(category) in exclusions
 
-    def get_exclusion_config(self) -> Dict[str, Any]:
+    def get_exclusion_config(self) -> dict[str, dict[str, list[str]]]:
         """Get the current exclusion configuration for frontend display.
 
         Returns:
             Dictionary containing both default and user exclusions
         """
-        return {
-            'default': self.default_exclusions,
-            'user': self.user_exclusions
-        }
+        return {"default": self.default_exclusions, "user": self.user_exclusions}

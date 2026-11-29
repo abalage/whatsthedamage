@@ -9,4 +9,4 @@ from sqlalchemy.orm import declarative_base
 # SQLAlchemy declarative base for all database models
 Base = declarative_base()
 
-__all__ = ['Base']
+__all__ = ["Base"]

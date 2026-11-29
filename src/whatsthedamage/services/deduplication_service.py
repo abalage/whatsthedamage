@@ -6,11 +6,11 @@ Ensures that each transaction is stored only once per user.
 
 import hashlib
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from whatsthedamage.models.domain.csv_row import CsvRow
     from whatsthedamage.models.repositories.transaction_repository import SqlAlchemyTransactionRepository
-    from whatsthedamage.models.database.transaction import Transaction
 
 
 class DeduplicationService:
@@ -33,7 +33,7 @@ class DeduplicationService:
         original_partner: str,
         amount: float,
         currency: str,
-        account: str
+        account: str,
     ) -> str:
         """Generate SHA-256 hash of deduplication key.
 
@@ -63,13 +63,10 @@ class DeduplicationService:
         key = f"{date_str}|{transaction_type}|{original_partner}|{amount}|{currency}|{account}"
 
         # Generate SHA-256 hash
-        return hashlib.sha256(key.encode('utf-8')).hexdigest()
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
     def check_duplicate(
-        self,
-        user_id: int,
-        dedup_hash: str,
-        transaction_repo: 'SqlAlchemyTransactionRepository'
+        self, user_id: int, dedup_hash: str, transaction_repo: "SqlAlchemyTransactionRepository"
     ) -> bool:
         """Check if a transaction with this dedup hash already exists for user.
 
@@ -89,7 +86,7 @@ class DeduplicationService:
         existing = transaction_repo.find_by_user_and_dedup_hash(user_id, dedup_hash)
         return existing is not None
 
-    def generate_dedup_hash_from_row(self, csv_row: Any) -> str:
+    def generate_dedup_hash_from_row(self, csv_row: "CsvRow") -> str:
         """Generate deduplication hash from a CsvRow object.
 
         Convenience method that extracts fields from a CsvRow.
@@ -106,5 +103,5 @@ class DeduplicationService:
             original_partner=csv_row.partner,
             amount=csv_row.amount,
             currency=csv_row.currency,
-            account=csv_row.account
+            account=csv_row.account,
         )

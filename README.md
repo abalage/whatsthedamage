@@ -91,6 +91,10 @@ $ cd
 $ gunicorn --config gunicorn_conf.py whatsthedamage.app:app
 ```
 
+**Required environment variable**: serving under gunicorn fails at startup unless `WHATSTHEDAMAGE_SECRET_KEY` is set to a stable, non-empty secret (e.g. the output of `python3 -c 'import secrets; print(secrets.token_hex(32))'`). Without it every worker would sign sessions with its own random key, invalidating all sessions on each restart, so the application refuses to boot instead. Single-process development servers are unaffected and keep the automatic fallback.
+
+**Reverse proxy deployments**: the `X-Forwarded-For` header is ignored by default — any client can forge it, and this address keys the rate-limit buckets and the auth audit logs. If the application runs behind a trusted reverse proxy, set `WHATSTHEDAMAGE_TRUSTED_PROXY=true` (enabled only by the exact value `true`, case-insensitive; `1`/`yes`/`on` do not enable it) to take the client IP from the rightmost `X-Forwarded-For` entry, written by your proxy. Upgrade note: deployments that previously relied on the header being honored unconditionally now key rate limiting and audit logs on the proxy address until the flag is set.
+
 ### Docker image
 
 You can use a pre-built Docker image to try the software.

@@ -77,7 +77,7 @@ flowchart TD
 
 - **Binds:** every API change, backend and frontend
 - **Prevents:** backend and frontend drifting apart on request/response shapes
-- **Rule:** The contract authority is the OpenAPI 3.0 schema generated from Pydantic models at `/api/v2/openapi.json`. The `make api-contract` fixture gate enforces one direction: the frontend TypeScript types must accept every field the backend schema declares — a stale fixture fails a backend pytest, and `frontend/test/apiContract.test.ts` asserts the mirrored types against it. Backend-added fields still drift past the gate, so schema reviews must include the frontend consumer. New endpoints use the `ApiEnvelope<T>` response envelope and the shared error shape `{error, code?, retry_after?}` from `api/helpers.py`. Adding a field to an existing response is not breaking; changing or removing one is, and requires a version bump. Error `code` values the frontend branches on are contract: register them alongside the shared helpers, reuse the existing code for a repeated condition, and cover the frontend branch in tests.
+- **Rule:** The contract authority is the OpenAPI 3.0 schema generated from Pydantic models at `/api/v2/openapi.json`. The `make api-contract` fixture gate enforces one direction: the frontend TypeScript types must accept every field the backend schema declares — a stale fixture fails a backend pytest, and `frontend/test/apiContract.test.ts` asserts the mirrored types against it. Backend-added fields still drift past the gate, so schema reviews must include the frontend consumer. New endpoints use the `ApiEnvelope<T>` response envelope and the shared error shape `{error, code?, retry_after?}` from `api/helpers.py`. Adding a field to an existing response is not breaking; changing or removing one is, and requires a version bump. Migrating an existing endpoint to `ApiEnvelope` is itself a breaking change — every consumer must move from the flat shape to the envelope in the same release — so it likewise requires a version bump or a coordinated same-release backend and frontend change. Error `code` values the frontend branches on are contract: register them alongside the shared helpers, reuse the existing code for a repeated condition, and cover the frontend branch in tests.
 
 ### AD-6 — Date protocol [ADOPTED]
 
@@ -166,23 +166,16 @@ here, so they cannot drift.
 | ML training & usage | `README_ML.md` (the distribution privacy contract itself is AD-11) |
 | Code layout, service behavior | The filesystem and docstrings — deliberately not mirrored here |
 
-`docs/api-first-architecture.md` is **known-stale**: it documents the removed
-cache-backed `/results` flow and legacy drilldown endpoints. Treat OpenAPI as
-the authority until it is rewritten.
-
 ## Deferred
 
 Intentionally not decided here:
 
 - **CacheService / IdMappingService retirement** — AD-8 sets the direction; the
-  remaining ephemeral uses (and the unused `_cache_service` injection still
-  present in `drilldown_response_service.py`) stay until a durable consumer
-  forces the move.
+  remaining ephemeral uses stay until a durable consumer forces the move.
 - **Legacy response formats** — non-envelope endpoints migrate opportunistically,
   one endpoint at a time; no deadline set.
 - **CLI long-term fate** — maintenance mode per AD-7; retire-or-revive is an open
   product question, not an architectural one.
-- **`docs/api-first-architecture.md` rewrite** — stale; rewritten in its own pass.
 
 ## Keeping This Document Alive
 

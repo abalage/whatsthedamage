@@ -23,6 +23,10 @@ class DictCacheBackend:
     def delete(self, key) -> None:
         self._store.pop(key, None)
 
+    def keys(self) -> list[str]:
+        """Return the keys currently stored in the cache."""
+        return list(self._store)
+
 
 @pytest.fixture
 def cache_backend():
@@ -71,7 +75,7 @@ class TestAccountMapping:
     def test_account_id_served_from_cache(self, id_mapping_service, cache_backend):
         """Test that repeated lookups reuse the cached mapping."""
         account_id = id_mapping_service.get_account_id("result-1", "11111111-11111111")
-        assert cache_backend.get("mapping:result-1:account:11111111-11111111") == account_id
+        assert cache_backend.get("idmap:mapping:result-1:account:11111111-11111111") == account_id
         assert id_mapping_service.get_account_id("result-1", "11111111-11111111") == account_id
 
     def test_reverse_lookup_returns_account_number(self, id_mapping_service):
@@ -102,7 +106,7 @@ class TestCategoryMapping:
     def test_category_id_served_from_cache(self, id_mapping_service, cache_backend):
         """Test that repeated category lookups reuse the cached mapping."""
         category_id = id_mapping_service.get_category_id("result-1", "grocery")
-        assert cache_backend.get("mapping:result-1:category:grocery") == category_id
+        assert cache_backend.get("idmap:mapping:result-1:category:grocery") == category_id
 
     def test_reverse_lookup_returns_category_name(self, id_mapping_service):
         """Test that the original category name can be recovered from the ID."""
@@ -119,28 +123,61 @@ class TestMonthMapping:
 
     def test_month_id_is_prefixed_and_deterministic(self, id_mapping_service):
         """Test that month IDs share the prefix and are stable."""
-        first = id_mapping_service.get_month_id("1700000000")
-        second = id_mapping_service.get_month_id("1700000000")
+        first = id_mapping_service.get_month_id("result-1", "1700000000")
+        second = id_mapping_service.get_month_id("result-1", "1700000000")
         assert first.startswith("month_")
         assert first == second
 
-    def test_month_id_served_from_cache(self, id_mapping_service, cache_backend):
-        """Test that repeated month lookups reuse the cached mapping."""
-        month_id = id_mapping_service.get_month_id("1700000000")
-        assert cache_backend.get("mapping:month:1700000000") == month_id
+    def test_month_id_is_result_scoped(self, id_mapping_service, cache_backend):
+        """Test that month keys carry the result_id scope segment."""
+        month_id = id_mapping_service.get_month_id("result-1", "1700000000")
+        assert cache_backend.get("idmap:mapping:result-1:month:1700000000") == month_id
+        reverse_key = f"idmap:reverse_mapping:result-1:month:{month_id}"
+        assert cache_backend.get(reverse_key) == "1700000000"
+
+    def test_month_ids_are_isolated_per_result(self, id_mapping_service):
+        """Test that the same timestamp in another result does not resolve."""
+        month_id = id_mapping_service.get_month_id("result-1", "1700000000")
+        assert id_mapping_service.get_month_timestamp("result-2", month_id) is None
+
+    def test_month_keys_differ_across_results(self, id_mapping_service, cache_backend):
+        """Test that the same timestamp under two results writes distinct keys."""
+        id_mapping_service.get_month_id("result-1", "1700000000")
+        id_mapping_service.get_month_id("result-2", "1700000000")
+        keys = cache_backend.keys()
+        assert "idmap:mapping:result-1:month:1700000000" in keys
+        assert "idmap:mapping:result-2:month:1700000000" in keys
 
     def test_reverse_lookup_returns_timestamp(self, id_mapping_service):
         """Test that the original timestamp can be recovered from the month ID."""
-        month_id = id_mapping_service.get_month_id("1700000000")
-        assert id_mapping_service.get_month_timestamp(month_id) == "1700000000"
+        month_id = id_mapping_service.get_month_id("result-1", "1700000000")
+        assert id_mapping_service.get_month_timestamp("result-1", month_id) == "1700000000"
 
     def test_reverse_lookup_rejects_foreign_prefix(self, id_mapping_service):
         """Test that non-month IDs are rejected outright."""
-        assert id_mapping_service.get_month_timestamp("acc_deadbeef") is None
+        assert id_mapping_service.get_month_timestamp("result-1", "acc_deadbeef") is None
 
     def test_reverse_lookup_unknown_month_id_returns_none(self, id_mapping_service):
         """Test that unknown month IDs do not resolve."""
-        assert id_mapping_service.get_month_timestamp("month_deadbeef") is None
+        assert id_mapping_service.get_month_timestamp("result-1", "month_deadbeef") is None
+
+
+class TestKeyScoping:
+    """Tests pinning the key namespace and result-scope contract (AD-8)."""
+
+    def test_all_written_keys_are_namespaced_and_result_scoped(self, id_mapping_service, cache_backend):
+        """Test that every written key starts with 'idmap:' and carries the exact result scope."""
+        account = _make_account([("grocery", 1700000000), ("transport", 1700003600)])
+        id_mapping_service.create_mappings_for_result("result-1", {"11111111-11111111": account})
+
+        keys = cache_backend.keys()
+        assert keys
+        for key in keys:
+            # Key shape: idmap:(reverse_)mapping:{result_id}:{kind}:{value}
+            segments = key.split(":")
+            assert key.startswith("idmap:"), key
+            assert len(segments) >= 3, key
+            assert segments[2] == "result-1", key
 
 
 class TestCreateMappingsForResult:
@@ -157,8 +194,8 @@ class TestCreateMappingsForResult:
         grocery_id = id_mapping_service.get_category_id("result-1", "grocery")
         assert id_mapping_service.get_category_name("result-1", grocery_id) == "grocery"
 
-        month_id = id_mapping_service.get_month_id("1700000000")
-        assert id_mapping_service.get_month_timestamp(month_id) == "1700000000"
+        month_id = id_mapping_service.get_month_id("result-1", "1700000000")
+        assert id_mapping_service.get_month_timestamp("result-1", month_id) == "1700000000"
 
     def test_reuses_cached_mappings(self, id_mapping_service):
         """Test that bulk creation does not duplicate existing mappings."""

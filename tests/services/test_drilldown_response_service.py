@@ -22,14 +22,39 @@ from whatsthedamage.models.domain.dt_models import (
     StatisticalMetadata,
     TransactionDetail,
 )
+from whatsthedamage.services.cache_service import CacheService
 from whatsthedamage.services.drilldown_response_service import DrilldownResponseService
+from whatsthedamage.services.id_mapping_service import IdMappingService
 
 JAN_TS = 1704067200
 FEB_TS = 1706745600
 
 
+class DictCacheBackend:
+    """Minimal in-memory cache backend implementing CacheProtocol."""
+
+    def __init__(self):
+        self._store: dict[str, object] = {}
+
+    def set(self, key, value, timeout: int) -> None:
+        """Store a payload in the cache."""
+        self._store[key] = value
+
+    def get(self, key):
+        """Retrieve a payload from the cache."""
+        return self._store.get(key)
+
+    def delete(self, key) -> None:
+        """Remove a payload from the cache."""
+        self._store.pop(key, None)
+
+
 class FakeIdMappingService:
-    """Dict-backed fake for IdMappingService used by drilldown tests."""
+    """Dict-backed fake for IdMappingService used by drilldown tests.
+
+    Records the number of mapping accesses (any public method call) so tests
+    can pin that ownership failures happen before any mapping access.
+    """
 
     def __init__(
         self,
@@ -46,54 +71,77 @@ class FakeIdMappingService:
         self.account_ids = account_ids or {}
         self.month_timestamps = month_timestamps or {}
         self.month_ids = month_ids or {}
+        self.access_count = 0
+
+    def _record_access(self):
+        """Count one mapping access."""
+        self.access_count += 1
 
     def get_category_name(self, result_id, category_id):
         """Return the original category name for a secure category ID."""
+        self._record_access()
         return self.category_names.get(category_id)
 
     def get_category_id(self, result_id, category_name):
         """Return the secure category ID for an original category name."""
+        self._record_access()
         return self.category_ids.get(category_name)
 
     def get_account_number(self, result_id, account_id):
         """Return the original account number for a secure account ID."""
+        self._record_access()
         return self.account_numbers.get(account_id)
 
     def get_account_id(self, result_id, account_number):
         """Return the secure account ID for an original account number."""
+        self._record_access()
         return self.account_ids.get(account_number)
 
-    def get_month_timestamp(self, month_id):
+    def get_month_timestamp(self, result_id, month_id):
         """Return the original month timestamp for a secure month ID."""
-        return self.month_timestamps.get(month_id)
+        self._record_access()
+        return self.month_timestamps.get((result_id, month_id))
 
-    def get_month_id(self, month_timestamp):
+    def get_month_id(self, result_id, month_timestamp):
         """Return the secure month ID for an original month timestamp."""
-        return self.month_ids.get(month_timestamp)
+        self._record_access()
+        return self.month_ids.get((result_id, month_timestamp))
 
 
 def make_id_mapping():
-    """Create a fake ID mapping with a standard secure-ID setup."""
+    """Create a fake ID mapping with a standard secure-ID setup.
+
+    Month lookups are keyed by (result_id, value) so tests fail if a call
+    site passes a wrong scope (e.g. an account_id instead of the result_id).
+    """
     return FakeIdMappingService(
         category_names={"cat_grocery": "Grocery", "cat_vehicle": "Vehicle"},
         category_ids={"Grocery": "cat_grocery", "Vehicle": "cat_vehicle"},
         account_numbers={"acc_1": "ACCT123"},
         account_ids={"ACCT123": "acc_1"},
-        month_timestamps={"month_jan": str(JAN_TS), "month_feb": str(FEB_TS)},
-        month_ids={str(JAN_TS): "month_jan", str(FEB_TS): "month_feb"},
+        month_timestamps={("res1", "month_jan"): str(JAN_TS), ("res1", "month_feb"): str(FEB_TS)},
+        month_ids={("res1", str(JAN_TS)): "month_jan", ("res1", str(FEB_TS)): "month_feb"},
     )
 
 
 class FakeProcessingResultRepository:
-    """Fake repository returning a fixed database record."""
+    """Fake repository returning a fixed database record.
 
-    def __init__(self, record=None):
+    When ``owner_id`` is set, the record is only returned for that user,
+    mimicking the ownership filtering of ``find_by_user_and_result_id``;
+    any other user gets None.
+    """
+
+    def __init__(self, record=None, owner_id=None):
         self.record = record
+        self.owner_id = owner_id
         self.calls = []
 
     def find_by_user_and_result_id(self, user_id, result_id):
-        """Return the configured record (or None)."""
+        """Return the configured record (or None for a foreign owner)."""
         self.calls.append((user_id, result_id))
+        if self.owner_id is not None and user_id != self.owner_id:
+            return None
         return self.record
 
 
@@ -155,7 +203,6 @@ def build_service(mapping=None, repository=None):
     """Create a DrilldownResponseService with fakes for testing."""
     return DrilldownResponseService(
         id_mapping_service=mapping or make_id_mapping(),
-        cache_service=MagicMock(),
         processing_result_repository=repository,
     )
 
@@ -170,7 +217,7 @@ def build_standard_service(rows=None, highlights=None):
 @pytest.fixture
 def drilldown_service():
     """Create DrilldownResponseService with mock dependencies."""
-    return DrilldownResponseService(id_mapping_service=MagicMock(), cache_service=MagicMock())
+    return DrilldownResponseService(id_mapping_service=MagicMock())
 
 
 def create_processing_response_with_highlights(highlight_list):
@@ -575,6 +622,59 @@ class TestGetCachedResult:
 
         with pytest.raises(ValueError, match="Results not found"):
             service._get_cached_result("res1", 1)
+
+
+class TestOwnershipFailClosed:
+    """Test that ownership failures precede any IdMappingService access (AD-8).
+
+    Pins the transitive user-scoping proof from the IdMappingService module
+    docstring: a foreign or missing user_id must raise ValueError before any
+    mapping is read.
+    """
+
+    @staticmethod
+    def _build_owned_service():
+        """Build a service whose record is owned by user 1, with an access-recording mapping."""
+        record = make_db_record("res1", {"ACCT123": make_account(make_standard_rows())}, [])
+        repository = FakeProcessingResultRepository(record, owner_id=1)
+        mapping = make_id_mapping()
+        return build_service(mapping=mapping, repository=repository), mapping
+
+    @pytest.mark.parametrize(
+        ("builder_name", "args"),
+        [
+            ("get_category_months_response", ("acc_1", "cat_grocery")),
+            ("get_month_categories_response", ("acc_1", "month_jan")),
+            ("get_category_month_transactions_response", ("acc_1", "cat_grocery", "month_jan")),
+        ],
+    )
+    def test_foreign_user_id_raises_before_mapping_access(self, builder_name, args):
+        """Test that a user not owning the result gets ValueError with zero mapping accesses."""
+        service, mapping = self._build_owned_service()
+        builder = getattr(service, builder_name)
+
+        with pytest.raises(ValueError, match="Results not found"):
+            builder("res1", *args, user_id=999)
+
+        assert mapping.access_count == 0
+
+    @pytest.mark.parametrize(
+        ("builder_name", "args"),
+        [
+            ("get_category_months_response", ("acc_1", "cat_grocery")),
+            ("get_month_categories_response", ("acc_1", "month_jan")),
+            ("get_category_month_transactions_response", ("acc_1", "cat_grocery", "month_jan")),
+        ],
+    )
+    def test_missing_user_id_raises_before_mapping_access(self, builder_name, args):
+        """Test that a None user_id gets ValueError with zero mapping accesses."""
+        service, mapping = self._build_owned_service()
+        builder = getattr(service, builder_name)
+
+        with pytest.raises(ValueError, match="Results not found"):
+            builder("res1", *args, user_id=None)
+
+        assert mapping.access_count == 0
 
 
 class TestFindAccountData:
@@ -1201,6 +1301,22 @@ class TestGenerateDrilldownUrls:
         assert result["month_urls"][str(JAN_TS)]["month_id"] == str(JAN_TS)
         assert result["cell_urls"]["r1"]["category_id"] == "Grocery"
         assert result["cell_urls"]["r1"]["month_id"] == str(JAN_TS)
+
+
+class TestMonthMappingScopeRoundTrip:
+    """Round-trip tests pinning the result scope of real month mappings."""
+
+    def test_generated_month_ids_resolve_only_within_their_result(self):
+        """Test that month IDs from generate_drilldown_urls resolve only for their result_id."""
+        cache_backend = DictCacheBackend()
+        id_mapping_service = IdMappingService(CacheService(cache_backend))
+        service = DrilldownResponseService(id_mapping_service=id_mapping_service)
+
+        urls = service.generate_drilldown_urls("res1", "ACCT123", make_account(make_standard_rows()))
+
+        month_id = urls["month_urls"][str(JAN_TS)]["month_id"]
+        assert id_mapping_service.get_month_timestamp("res1", month_id) == str(JAN_TS)
+        assert id_mapping_service.get_month_timestamp("other", month_id) is None
 
 
 class TestRowPassesFilters:

@@ -25,7 +25,6 @@ from whatsthedamage.models.api.responses import (
 from whatsthedamage.models.common.display_fields import DateField, DisplayRawField
 from whatsthedamage.models.domain.account import Account
 from whatsthedamage.models.domain.dt_models import AggregatedRow, ProcessingResponse, TransactionDetail
-from whatsthedamage.services.cache_service import CacheService
 from whatsthedamage.services.id_mapping_service import IdMappingService
 from whatsthedamage.utils.logging import get_logger
 
@@ -63,18 +62,15 @@ class DrilldownResponseService:
     def __init__(
         self,
         id_mapping_service: IdMappingService,
-        cache_service: CacheService,
         processing_result_repository: "SqlAlchemyProcessingResultRepository | None" = None,
     ):
         """Initialize the drilldown response service.
 
         Args:
             id_mapping_service: Service for mapping between secure IDs and original values
-            cache_service: Service for accessing cached processing results
             processing_result_repository: Optional repository for database access
         """
         self._id_mapping_service = id_mapping_service
-        self._cache_service = cache_service
         self._processing_result_repository = processing_result_repository
 
     def get_category_months_response(
@@ -193,7 +189,7 @@ class DrilldownResponseService:
         account_data = self._get_account_data(cached_result, account_id, result_id)
 
         # Resolve month ID to original timestamp
-        original_month_ts = self._id_mapping_service.get_month_timestamp(month_id)
+        original_month_ts = self._id_mapping_service.get_month_timestamp(result_id, month_id)
         if not original_month_ts:
             original_month_ts = month_id
 
@@ -672,7 +668,7 @@ class DrilldownResponseService:
         if date_obj and hasattr(date_obj, "timestamp") and date_obj.timestamp:
             month_ts = str(date_obj.timestamp)
             if month_ts not in month_urls:
-                month_id = self._id_mapping_service.get_month_id(month_ts) or month_ts
+                month_id = self._id_mapping_service.get_month_id(result_id, month_ts) or month_ts
                 month_urls[month_ts] = {
                     "month_url": self._build_frontend_url(
                         "month_categories", result_id=result_id, account_id=account_id, month_id=month_id
@@ -696,7 +692,9 @@ class DrilldownResponseService:
         row_id = getattr(row, "row_id", None)
         if category and date_obj and row_id and hasattr(date_obj, "timestamp") and date_obj.timestamp:
             category_id = self._id_mapping_service.get_category_id(result_id, category) or category
-            month_id = self._id_mapping_service.get_month_id(str(date_obj.timestamp)) or str(date_obj.timestamp)
+            month_id = self._id_mapping_service.get_month_id(result_id, str(date_obj.timestamp)) or str(
+                date_obj.timestamp
+            )
             row_id_str = cast(str, row_id)
             cell_urls[row_id_str] = {
                 "cell_url": self._build_frontend_url(
@@ -871,7 +869,7 @@ class DrilldownResponseService:
         if original_category is None:
             original_category = category_id
         try:
-            original_month_ts = self._id_mapping_service.get_month_timestamp(month_id)
+            original_month_ts = self._id_mapping_service.get_month_timestamp(result_id, month_id)
         except Exception:  # noqa: BLE001 - best-effort resolution, fall back to the secure ID
             logger.warning(f"Failed to resolve month timestamp for result_id={result_id}, month_id={month_id}")
             original_month_ts = month_id

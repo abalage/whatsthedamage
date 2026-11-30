@@ -140,7 +140,6 @@ class ServiceContainer:
 
         return DrilldownResponseService(
             id_mapping_service=self.get_service(IdMappingService),
-            cache_service=self.get_service(CacheService),
             processing_result_repository=processing_result_repository,
         )
 

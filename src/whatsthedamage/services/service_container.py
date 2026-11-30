@@ -68,7 +68,10 @@ class ServiceContainer:
             Newly created service instance
 
         Raises:
-            ValueError: If service_class is not a supported service type or requires Flask context
+            ValueError: If service_class is not a supported service type or requires Flask context.
+                User-scoped services are wired per-application in the app factory via
+                ``app.extensions`` and are API-only (AD-3/AD-7): the container never
+                provides them in any context.
         """
         # Service creation registry - maps service classes to their creation functions
         service_creators = {
@@ -107,7 +110,22 @@ class ServiceContainer:
         elif service_class in web_service_creators:
             return web_service_creators[service_class]()  # type: ignore[no-untyped-call,return-value]
         else:
-            raise ValueError(f"Unknown service class: {service_class}")
+            # The registries above are the allowlist of container-provided
+            # services. Every user-scoped service (AccountService,
+            # AuthSessionService, CsrfService, CorrectionService,
+            # DataExportService, TransactionImportService, DeduplicationService)
+            # is absent from them by construction: they are wired per-application
+            # in the app factory via ``app.extensions``. Refuse rather than
+            # route a non-session caller (CLI, maintenance jobs) to a service
+            # that would bypass the AD-3 user scope. Any argument type still
+            # produces the ValueError: non-class objects have no __qualname__,
+            # so fall back to their string representation.
+            service_name = getattr(service_class, "__qualname__", str(service_class))
+            raise ValueError(
+                f"Service '{service_name}' is not provided by ServiceContainer. "
+                "User-scoped services are wired in the app factory via app.extensions and are "
+                "API-only (AD-3/AD-7): CLI and other non-session callers cannot obtain them."
+            )
 
     def _create_cache_service(self) -> CacheService:
         """Create CacheService instance with configured TTL."""

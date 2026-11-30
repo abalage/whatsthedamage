@@ -7,7 +7,7 @@ paradigm: 'layered (API-first monolith with decoupled SPA)'
 scope: 'whole system — backend, frontend, persistence, delivery mechanisms, operations'
 status: final
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 binds: []
 sources:
   - 'ARCHITECTURE.md (legacy, 2026-10-24 — distilled, then replaced by this document)'
@@ -65,7 +65,7 @@ flowchart TD
 
 - **Binds:** all transaction, processing-result, and correction code paths
 - **Prevents:** one user reading or mutating another user's data
-- **Rule:** Every query for user-scoped entities is filtered to the authenticated user inside the repository layer — callers cannot bypass the scope by crafting arguments. Enforcement is layered: blueprint middleware requires a valid session on every `/api/v2/*` route except the explicit public allowlist in `api/middleware.py`; `api/auth_decorators.py` decorators (`require_authentication` / `require_auth_and_csrf` / `require_csrf`) provide per-route defense in depth on state-changing endpoints. Middleware also sets the security headers on every response (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, `Cache-Control: no-store` on API responses) — new response paths must not strip them.
+- **Rule:** Every query for user-scoped entities is filtered to the authenticated user inside the repository layer — callers cannot bypass the scope by crafting arguments. Enforcement is layered: blueprint middleware requires a valid session on every `/api/v2/*` route except the explicit public allowlist in `api/middleware.py`; `api/auth_decorators.py` decorators (`require_authentication` / `require_auth_and_csrf` / `require_csrf`) provide per-route defense in depth on state-changing endpoints. Middleware also sets the security headers on every response (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, `Cache-Control: no-store` on API responses) — new response paths must not strip them. Per-user operations are API-only: the CLI and any other non-session maintenance entry point has no authenticated principal, so it may operate only on non-user-scoped operations — a CLI path that would obtain or call a user-scoped service refuses with a clear message instead of bypassing the scope.
 
 ### AD-4 — Session and token semantics [ADOPTED]
 
@@ -89,7 +89,7 @@ flowchart TD
 
 - **Binds:** feature work across the stack
 - **Prevents:** features stalling on a legacy delivery gate
-- **Rule:** New features target REST API v2 and the SPA. The processing CLI and ML CLI are maintenance-mode: they keep working, but new features are not obligated to support them and CLI gaps do not block delivery.
+- **Rule:** New features target REST API v2 and the SPA. The processing CLI and ML CLI are maintenance-mode: they keep working, but new features are not obligated to support them and CLI gaps do not block delivery. CLI scope is restricted accordingly (AD-3): per-user operations are API-only, so the CLI and other non-session maintenance entry points may operate only on non-user-scoped operations, and a CLI path that would call a user-scoped service refuses with a clear message.
 
 ### AD-8 — Persistence direction [ADOPTED]
 

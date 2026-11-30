@@ -7,7 +7,7 @@ paradigm: 'layered (API-first monolith with decoupled SPA)'
 scope: 'whole system — backend, frontend, persistence, delivery mechanisms, operations'
 status: final
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 binds: []
 sources:
   - 'ARCHITECTURE.md (legacy, 2026-10-24 — distilled, then replaced by this document)'
@@ -65,7 +65,7 @@ flowchart TD
 
 - **Binds:** all transaction, processing-result, and correction code paths
 - **Prevents:** one user reading or mutating another user's data
-- **Rule:** Every query for user-scoped entities is filtered to the authenticated user inside the repository layer — callers cannot bypass the scope by crafting arguments. Enforcement is layered: blueprint middleware requires a valid session on every `/api/v2/*` route except the explicit public allowlist in `api/middleware.py`; `api/auth_decorators.py` decorators (`require_authentication` / `require_auth_and_csrf` / `require_csrf`) provide per-route defense in depth on state-changing endpoints. Middleware also sets the security headers on every response (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, `Cache-Control: no-store` on API responses) — new response paths must not strip them.
+- **Rule:** Every query for user-scoped entities is filtered to the authenticated user inside the repository layer — callers cannot bypass the scope by crafting arguments. Enforcement is layered: blueprint middleware requires a valid session on every `/api/v2/*` route except the explicit public allowlist in `api/middleware.py`; `api/auth_decorators.py` decorators (`require_authentication` / `require_auth_and_csrf` / `require_csrf`) provide per-route defense in depth on state-changing endpoints. Middleware also sets the security headers on every response (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, `Cache-Control: no-store` on API responses) — new response paths must not strip them. Per-user operations are API-only: the CLI and any other non-session maintenance entry point has no authenticated principal, so it may operate only on non-user-scoped operations — a CLI path that would obtain or call a user-scoped service refuses with a clear message instead of bypassing the scope.
 
 ### AD-4 — Session and token semantics [ADOPTED]
 
@@ -77,7 +77,7 @@ flowchart TD
 
 - **Binds:** every API change, backend and frontend
 - **Prevents:** backend and frontend drifting apart on request/response shapes
-- **Rule:** The contract authority is the OpenAPI 3.0 schema generated from Pydantic models at `/api/v2/openapi.json`. The `make api-contract` fixture gate enforces one direction: the frontend TypeScript types must accept every field the backend schema declares — a stale fixture fails a backend pytest, and `frontend/test/apiContract.test.ts` asserts the mirrored types against it. Backend-added fields still drift past the gate, so schema reviews must include the frontend consumer. New endpoints use the `ApiEnvelope<T>` response envelope and the shared error shape `{error, code?, retry_after?}` from `api/helpers.py`. Adding a field to an existing response is not breaking; changing or removing one is, and requires a version bump. Error `code` values the frontend branches on are contract: register them alongside the shared helpers, reuse the existing code for a repeated condition, and cover the frontend branch in tests.
+- **Rule:** The contract authority is the OpenAPI 3.0 schema generated from Pydantic models at `/api/v2/openapi.json`. The `make api-contract` fixture gate enforces one direction: the frontend TypeScript types must accept every field the backend schema declares — a stale fixture fails a backend pytest, and `frontend/test/apiContract.test.ts` asserts the mirrored types against it. Backend-added fields still drift past the gate, so schema reviews must include the frontend consumer. New endpoints use the `ApiEnvelope<T>` response envelope and the shared error shape `{error, code?, retry_after?}` from `api/helpers.py`. Adding a field to an existing response is not breaking; changing or removing one is, and requires a version bump. Migrating an existing endpoint to `ApiEnvelope` is itself a breaking change — every consumer must move from the flat shape to the envelope in the same release — so it likewise requires a version bump or a coordinated same-release backend and frontend change. Error `code` values the frontend branches on are contract: register them alongside the shared helpers, reuse the existing code for a repeated condition, and cover the frontend branch in tests.
 
 ### AD-6 — Date protocol [ADOPTED]
 
@@ -89,7 +89,7 @@ flowchart TD
 
 - **Binds:** feature work across the stack
 - **Prevents:** features stalling on a legacy delivery gate
-- **Rule:** New features target REST API v2 and the SPA. The processing CLI and ML CLI are maintenance-mode: they keep working, but new features are not obligated to support them and CLI gaps do not block delivery.
+- **Rule:** New features target REST API v2 and the SPA. The processing CLI and ML CLI are maintenance-mode: they keep working, but new features are not obligated to support them and CLI gaps do not block delivery. CLI scope is restricted accordingly (AD-3): per-user operations are API-only, so the CLI and other non-session maintenance entry points may operate only on non-user-scoped operations, and a CLI path that would call a user-scoped service refuses with a clear message.
 
 ### AD-8 — Persistence direction [ADOPTED]
 
@@ -166,23 +166,16 @@ here, so they cannot drift.
 | ML training & usage | `README_ML.md` (the distribution privacy contract itself is AD-11) |
 | Code layout, service behavior | The filesystem and docstrings — deliberately not mirrored here |
 
-`docs/api-first-architecture.md` is **known-stale**: it documents the removed
-cache-backed `/results` flow and legacy drilldown endpoints. Treat OpenAPI as
-the authority until it is rewritten.
-
 ## Deferred
 
 Intentionally not decided here:
 
 - **CacheService / IdMappingService retirement** — AD-8 sets the direction; the
-  remaining ephemeral uses (and the unused `_cache_service` injection still
-  present in `drilldown_response_service.py`) stay until a durable consumer
-  forces the move.
+  remaining ephemeral uses stay until a durable consumer forces the move.
 - **Legacy response formats** — non-envelope endpoints migrate opportunistically,
   one endpoint at a time; no deadline set.
 - **CLI long-term fate** — maintenance mode per AD-7; retire-or-revive is an open
   product question, not an architectural one.
-- **`docs/api-first-architecture.md` rewrite** — stale; rewritten in its own pass.
 
 ## Keeping This Document Alive
 

@@ -121,6 +121,9 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S107", "S108", "ANN", "D", "PLR2004"]
 "migrations/**" = ["D", "ANN"]
+# The error-code registry's members are the code literals themselves
+# (names like *_PASSWORD / *_TOKEN_* trip the hardcoded-password rule)
+"src/whatsthedamage/api/error_codes.py" = ["S105"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 11

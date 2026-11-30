@@ -4,15 +4,17 @@ This module provides utilities for creating DrilldownResponseService instances
 with mock dependencies for unit testing.
 """
 
-from typing import Any
-
 from whatsthedamage.models.domain.account import Account
 from whatsthedamage.models.domain.dt_models import StatisticalMetadata
 from whatsthedamage.services.drilldown_response_service import DrilldownResponseService
 
 
 class MockIdMappingService:
-    """Mock IdMappingService for testing."""
+    """Mock IdMappingService for testing.
+
+    Records the number of mapping accesses (any public method call) so tests
+    can assert that ownership failures happen before any mapping access.
+    """
 
     def __init__(self, mappings: dict | None = None):
         """Initialize mock ID mapping service.
@@ -22,54 +24,45 @@ class MockIdMappingService:
         """
         self._mappings = mappings or {}
         self._reverse_mappings = {}
+        self.access_count = 0
+
+    def _record_access(self) -> None:
+        """Count one mapping access."""
+        self.access_count += 1
 
     def get_account_number(self, result_id: str, account_id: str) -> str | None:
         """Get original account number from secure account ID."""
+        self._record_access()
         key = f"account:{result_id}:{account_id}"
         return self._mappings.get(key)
 
     def get_account_id(self, result_id: str, account_number: str) -> str | None:
         """Get secure account ID from original account number."""
+        self._record_access()
         key = f"account_reverse:{result_id}:{account_number}"
         return self._mappings.get(key)
 
     def get_category_name(self, result_id: str, category_id: str) -> str | None:
         """Get original category name from secure category ID."""
+        self._record_access()
         key = f"category:{result_id}:{category_id}"
         return self._mappings.get(key)
 
     def get_category_id(self, result_id: str, category_name: str) -> str | None:
         """Get secure category ID from original category name."""
+        self._record_access()
         key = f"category_reverse:{result_id}:{category_name}"
         return self._mappings.get(key)
 
-    def get_month_timestamp(self, month_id: str) -> str | None:
+    def get_month_timestamp(self, result_id: str, month_id: str) -> str | None:
         """Get original month timestamp from secure month ID."""
-        return self._mappings.get(f"month:{month_id}")
+        self._record_access()
+        return self._mappings.get(f"month:{result_id}:{month_id}")
 
-    def get_month_id(self, month_timestamp: str) -> str | None:
+    def get_month_id(self, result_id: str, month_timestamp: str) -> str | None:
         """Get secure month ID from original month timestamp."""
-        return self._mappings.get(f"month_reverse:{month_timestamp}")
-
-
-class MockCacheService:
-    """Mock CacheService for testing."""
-
-    def __init__(self, cache_data: dict | None = None):
-        """Initialize mock cache service.
-
-        Args:
-            cache_data: Dictionary containing cached data
-        """
-        self._cache = cache_data or {}
-
-    def get(self, key: str) -> Any | None:
-        """Retrieve cached data by key."""
-        return self._cache.get(key)
-
-    def set(self, key: str, value: Any, timeout: int | None = None) -> None:
-        """Store data in cache."""
-        self._cache[key] = value
+        self._record_access()
+        return self._mappings.get(f"month_reverse:{result_id}:{month_timestamp}")
 
 
 class MockDataFormattingService:
@@ -108,14 +101,12 @@ class DrilldownTestFactory:
     @staticmethod
     def create_drilldown_response_service(
         id_mappings: dict | None = None,
-        cache_data: dict | None = None,
         formatting_results: dict | None = None,
     ) -> DrilldownResponseService:
         """Create DrilldownResponseService with mock dependencies.
 
         Args:
             id_mappings: Dictionary containing ID mappings
-            cache_data: Dictionary containing cached data
             formatting_results: Dictionary containing formatting results
 
         Returns:
@@ -123,7 +114,6 @@ class DrilldownTestFactory:
         """
         return DrilldownResponseService(
             id_mapping_service=MockIdMappingService(id_mappings),
-            cache_service=MockCacheService(cache_data),
             data_formatting_service=MockDataFormattingService(formatting_results),
             statistical_analysis_service=MockStatisticalAnalysisService(),
         )
@@ -165,20 +155,18 @@ class DrilldownTestFactory:
                 return self._cache.get(key)
 
             def delete(self, key: str) -> None:
-                """Remove value from cache."""
+                """Delete value from cache."""
                 self._cache.delete(key)
 
-        cache_adapter = FlaskCacheAdapter(flask_cache)
+        cache_service = CacheService(FlaskCacheAdapter(flask_cache))
 
         # Create real service instances
-        id_mapping_service = IdMappingService(flask_cache)
-        cache_service = CacheService(cache_adapter)
+        id_mapping_service = IdMappingService(cache_service)
         data_formatting_service = ResponseFormattingService()
         statistical_analysis_service = StatisticalAnalysisService(enabled_algorithms=["iqr", "pareto"])
 
         return DrilldownResponseService(
             id_mapping_service=id_mapping_service,
-            cache_service=cache_service,
             data_formatting_service=data_formatting_service,
             statistical_analysis_service=statistical_analysis_service,
         )

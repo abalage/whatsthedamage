@@ -11,6 +11,7 @@ Implements US-9 of the user-driven transaction categorization epic:
 from flask import Blueprint, Flask, Response, current_app, jsonify, request
 
 from whatsthedamage.api.auth_decorators import authenticate_request
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.api.helpers import json_error_response
 
 # v2 routes that intentionally remain public. They expose static
@@ -64,15 +65,38 @@ SPA_CSP: str = (
 def get_client_ip() -> str:
     """Get the client IP address for the current request.
 
-    Honors the X-Forwarded-For header set by reverse proxies and load
-    balancers, taking the first (original client) address in the list.
+    The X-Forwarded-For header is ignored unless the deployment opts
+    in via the WHATSTHEDAMAGE_TRUSTED_PROXY environment variable (the
+    TRUSTED_PROXY app-config key): any direct client can forge the
+    header, and this IP keys every rate-limit bucket and the auth
+    audit logs. The flag is enabled only by the exact value "true"
+    (case-insensitive), consistent with the
+    WHATSTHEDAMAGE_HSTS_ENABLED convention; "1", "yes", and "on"
+    leave it off. By default the direct socket address is used.
+
+    When the flag is enabled, the deployment is assumed to sit
+    behind a single trusted reverse proxy (the AD-12 operational
+    envelope described in ARCHITECTURE.md). Each proxy appends the
+    address it received the request from, so the rightmost entry is
+    the one written by the trusted proxy; the leftmost entries are
+    client-supplied and stay spoofable. Empty entries (after
+    whitespace stripping) are skipped, and the socket address is
+    used as a fallback when no entry survives.
+
+    This function is the single client-IP source for rate limiting
+    and auth audit logging; the diagnostic remote_addr reads in
+    api/error_handlers.py and app.py intentionally do not go through
+    it.
 
     Returns:
         Client IP address string.
     """
-    forwarded_for = request.headers.get("X-Forwarded-For", "")
-    if forwarded_for:
-        return str(forwarded_for.split(",")[0].strip())
+    if current_app.config.get("TRUSTED_PROXY", False):
+        forwarded_for = request.headers.get("X-Forwarded-For", "")
+        for entry in reversed(forwarded_for.split(",")):
+            entry = entry.strip()
+            if entry:
+                return entry
     # "0.0.0.0" is a fallback display value for rate limiting, not a socket bind.
     return str(request.remote_addr or "0.0.0.0")  # noqa: S104
 
@@ -90,7 +114,7 @@ def rate_limit_response(retry_after: int) -> Response:
         JSON 429 response.
     """
     response, status_code = json_error_response(
-        f"Too many requests. Try again in {retry_after} seconds.", 429, "RATE_LIMIT_EXCEEDED", retry_after
+        f"Too many requests. Try again in {retry_after} seconds.", 429, ErrorCode.RATE_LIMIT_EXCEEDED, retry_after
     )
     response.status_code = status_code
     response.headers["Retry-After"] = str(retry_after)

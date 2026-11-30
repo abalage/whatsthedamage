@@ -190,6 +190,9 @@ export function formatDateISO(date: Date | string | null): string {
 /**
  * Extract year-month key (YYYY-MM) for grouping.
  * Accepts Date objects or ISO date strings.
+ *
+ * The key is always derived from the UTC components of the date
+ * (AD-6 in ARCHITECTURE.md): never switch to local-timezone getters.
  * @param date - Date object or ISO string
  * @returns Year-month string (e.g., "2024-01")
  */
@@ -197,8 +200,8 @@ export function getMonthKey(date: Date | string | null): string {
   if (!date) return 'unknown';
   const dateObj = date instanceof Date ? date : parseDate(date);
   if (!dateObj) return 'unknown';
-  const year = dateObj.getFullYear();
-  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const year = dateObj.getUTCFullYear();
+  const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
   return `${year}-${month}`;
 }
 

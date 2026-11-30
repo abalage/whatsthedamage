@@ -7,13 +7,36 @@ ensuring proper dependency injection for all services.
 import pytest
 from flask import Flask
 
+from whatsthedamage.services.account_service import AccountService
+from whatsthedamage.services.auth_session_service import AuthSessionService
 from whatsthedamage.services.cache_service import CacheService
 from whatsthedamage.services.configuration_service import ConfigurationService
+from whatsthedamage.services.correction_service import CorrectionService
+from whatsthedamage.services.csrf_service import CsrfService
+from whatsthedamage.services.csv_profile_service import CsvProfileService
+from whatsthedamage.services.data_export_service import DataExportService
+from whatsthedamage.services.deduplication_service import DeduplicationService
 from whatsthedamage.services.drilldown_response_service import DrilldownResponseService
 from whatsthedamage.services.id_mapping_service import IdMappingService
+from whatsthedamage.services.ml_service import MLService
 from whatsthedamage.services.processing_service import ProcessingService
 from whatsthedamage.services.response_formatting_service import ResponseFormattingService
 from whatsthedamage.services.service_container import ServiceContainer, create_service_container
+from whatsthedamage.services.statistical_analysis_service import StatisticalAnalysisService
+from whatsthedamage.services.transaction_import_service import TransactionImportService
+
+# User-scoped services are wired per-application in the app factory via
+# app.extensions and are API-only (AD-3/AD-7): the container refuses them
+# in every context.
+USER_SCOPED_SERVICES: list[type] = [
+    AccountService,
+    AuthSessionService,
+    CsrfService,
+    CorrectionService,
+    DataExportService,
+    TransactionImportService,
+    DeduplicationService,
+]
 
 
 @pytest.fixture
@@ -152,14 +175,65 @@ def test_get_service_method() -> None:
 
 
 def test_unknown_service_raises_error() -> None:
-    """Test that requesting unknown service raises ValueError."""
+    """Test that requesting a non-registry service raises the AD-3/AD-7 refusal."""
     container = ServiceContainer()
 
     class UnknownService:
         pass
 
-    with pytest.raises(ValueError, match="Unknown service class"):
+    with pytest.raises(ValueError, match="not provided by ServiceContainer"):
         container.get_service(UnknownService)
+
+
+@pytest.mark.parametrize("service_class", USER_SCOPED_SERVICES)
+def test_user_scoped_services_refused_in_cli_container(service_class: type) -> None:
+    """Test that CLI-mode containers refuse user-scoped services (AD-3/AD-7)."""
+    container = ServiceContainer()
+
+    with pytest.raises(
+        ValueError,
+        match=f"Service '{service_class.__name__}' is not provided by ServiceContainer.*API-only \\(AD-3/AD-7\\)",
+    ):
+        container.get_service(service_class)
+
+
+@pytest.mark.parametrize("service_class", USER_SCOPED_SERVICES)
+def test_user_scoped_services_refused_with_flask_app(service_class: type) -> None:
+    """Test that Flask-app containers also refuse user-scoped services (AD-3/AD-7)."""
+    app = Flask(__name__)
+    container = ServiceContainer(flask_app=app)
+
+    with pytest.raises(
+        ValueError,
+        match=f"Service '{service_class.__name__}' is not provided by ServiceContainer",
+    ):
+        container.get_service(service_class)
+
+
+def test_cli_used_services_still_resolve() -> None:
+    """Test the processing CLI's container-resolved services still resolve.
+
+    Pins ProcessingService, ResponseFormattingService and their
+    container-baked dependencies for the processing CLI (cli_app.py), plus
+    MLService as a container-provided non-user-scoped service — the ML CLI
+    (ml_cli.py) constructs MLService directly, which is fine because it is
+    not user-scoped.
+    """
+    container = ServiceContainer()
+
+    # Processing CLI (cli_app.py) services and their dependencies.
+    assert isinstance(container.processing_service, ProcessingService)
+    assert isinstance(container.response_formatting_service, ResponseFormattingService)
+    assert isinstance(container.configuration_service, ConfigurationService)
+    assert isinstance(container.statistical_analysis_service, StatisticalAnalysisService)
+    assert isinstance(container.csv_profile_service, CsvProfileService)
+
+    # MLService is a container-provided non-user-scoped service; the ML CLI
+    # bypasses the container and constructs it directly.
+    assert isinstance(container.get_service(MLService), MLService)
+
+    # Singleton behavior is unchanged for CLI-used services.
+    assert container.get_service(MLService) is container.get_service(MLService)
 
 
 def test_service_container_with_flask_app_factory() -> None:

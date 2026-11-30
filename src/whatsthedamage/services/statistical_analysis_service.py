@@ -7,9 +7,10 @@ Now includes exclusion management functionality that was previously in Exclusion
 """
 
 import json
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from whatsthedamage.models.api.responses import RecalculateApiResponse
 from whatsthedamage.models.domain.account import Account
@@ -20,6 +21,7 @@ from whatsthedamage.models.domain.dt_models import (
     StatisticalMetadata,
     SummaryData,
 )
+from whatsthedamage.utils.date_converter import DateConverter
 
 if TYPE_CHECKING:
     from whatsthedamage.models.database.transaction import Transaction as TransactionDB
@@ -29,6 +31,18 @@ from whatsthedamage.models.domain.statistical_algorithms import (
     ParetoAnalysis,
     StatisticalAlgorithm,
 )
+
+
+def _utc_month_key(value: object) -> str:
+    """Derive the UTC YYYY-MM month key, or 'unknown' when the date is missing.
+
+    Accepts the transaction date as stored (naive-UTC datetime on SQLite); the
+    cast reflects that legacy ``Column`` declarations type instance attributes
+    as ``Column[datetime]`` while the runtime value is a ``datetime``.
+    """
+    if not value:
+        return "unknown"
+    return DateConverter.ensure_utc(cast(datetime, value)).astimezone(UTC).strftime("%Y-%m")
 
 
 class AnalysisDirection(Enum):
@@ -663,7 +677,7 @@ class StatisticalAnalysisService:
 
         for transaction in transactions:
             category = str(transaction.category_id or "uncategorized")
-            month = transaction.date.strftime("%Y-%m") if transaction.date else "unknown"
+            month = _utc_month_key(transaction.date)
             cell_id = f"{account}|{month}|{category}"
             if category in excluded_categories:
                 if cell_id not in excluded_cells:
@@ -726,7 +740,7 @@ class StatisticalAnalysisService:
         """Group transactions by month (YYYY-MM)."""
         groups: dict[str, list[TransactionDB]] = {}
         for t in transactions:
-            month_key = str(t.date.strftime("%Y-%m")) if t.date else "unknown"
+            month_key = _utc_month_key(t.date)
             groups.setdefault(month_key, []).append(t)
         return groups
 
@@ -754,7 +768,7 @@ class StatisticalAnalysisService:
         groups: dict[str, list[TransactionDB]] = {}
         for t in transactions:
             cat = str(t.category_id or "uncategorized")
-            month_key = str(t.date.strftime("%Y-%m")) if t.date else "unknown"
+            month_key = _utc_month_key(t.date)
             key = f"{cat}_{month_key}"
             groups.setdefault(key, []).append(t)
         return groups
@@ -794,7 +808,7 @@ class StatisticalAnalysisService:
         for group_key, txns in groups.items():
             group_types: list[str] = []
             for t in txns:
-                month = t.date.strftime("%Y-%m") if t.date else "unknown"
+                month = _utc_month_key(t.date)
                 cell_id = f"{t.account or 'unknown'}|{month}|{t.category_id or 'uncategorized'}"
                 for highlight_type in cell_highlights.get(cell_id, []):
                     if highlight_type not in group_types:

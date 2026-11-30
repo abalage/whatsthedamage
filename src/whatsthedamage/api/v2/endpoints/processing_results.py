@@ -10,6 +10,7 @@ from typing import cast
 from flask import Blueprint, Response, current_app, jsonify, request
 
 from whatsthedamage.api.auth_decorators import require_authentication, require_csrf
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.api.helpers import (
     _get_processing_result_repository,
     _get_processing_service,
@@ -18,6 +19,7 @@ from whatsthedamage.api.helpers import (
     cleanup_files,
     get_config_file,
     handle_error,
+    json_error_response,
     parse_request_params,
     save_uploaded_files,
     validate_csv_file,
@@ -144,7 +146,7 @@ def create_processing_result() -> tuple[Response, int]:
         # Handle duplicate transaction errors
         error_message = str(e)
         if "already exists" in error_message.lower():
-            return jsonify({"error": error_message, "code": "DUPLICATE_TRANSACTION"}), 409
+            return json_error_response(error_message, 409, ErrorCode.DUPLICATE_TRANSACTION)
         # CSV parsing / validation failures carry controlled messages
         return jsonify({"error": error_message}), 422
     except Exception as e:  # noqa: BLE001 - API error boundary

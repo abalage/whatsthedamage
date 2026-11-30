@@ -6,6 +6,7 @@
  */
 
 import { AppError, type ApiErrorBody } from '../../types/index'
+import { ErrorCode } from './errorCodes'
 import { getCsrfToken } from '../csrfToken'
 
 // API base URL configuration
@@ -87,13 +88,15 @@ async function parseApiError(response: Response): Promise<ParsedApiError> {
 
 /**
  * Whether an error response is a rejected CSRF token (the sent token
- * no longer matches the hash stored for the session)
+ * no longer matches the hash stored for the session). Branches on the
+ * errorCodes mirror, the single source of the code literal in
+ * frontend code.
  * @param status - HTTP status of the response
  * @param code - Machine-readable error code from the response body
  * @returns Whether the failure is an invalid CSRF token
  */
 function isInvalidCsrfTokenError(status: number, code: string | undefined): boolean {
-  return status === 403 && code === 'CSRF_TOKEN_INVALID'
+  return status === 403 && code === ErrorCode.CSRF_TOKEN_INVALID
 }
 
 /**

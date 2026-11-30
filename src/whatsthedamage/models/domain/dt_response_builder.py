@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from whatsthedamage.models.common.display_fields import DateField, DisplayRawField
@@ -165,8 +165,8 @@ class AccountResponseBuilder:
             # Use start_of_month_epoch to get country-agnostic timestamp, then convert to YYYY-MM format
             if row_date:
                 timestamp = DateConverter.start_of_month_epoch(row_date, self._date_format)
-                # Convert timestamp to YYYY-MM format for consistent month IDs
-                month_id = datetime.fromtimestamp(timestamp).strftime("%Y-%m")
+                # Convert timestamp to YYYY-MM format in UTC for consistent month IDs (AD-6)
+                month_id = datetime.fromtimestamp(timestamp, tz=UTC).strftime("%Y-%m")
             else:
                 month_id = None
 

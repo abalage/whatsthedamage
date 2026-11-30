@@ -69,7 +69,7 @@ class RouteTestFactory:
                     category_ids[row.category_id] = id_mapping_service.get_category_id(result_id, row.category_id)
                 month_ts = str(row.date.timestamp)
                 if month_ts not in month_ids:
-                    month_ids[month_ts] = id_mapping_service.get_month_id(month_ts)
+                    month_ids[month_ts] = id_mapping_service.get_month_id(result_id, month_ts)
 
         return {
             "result_id": result_id,

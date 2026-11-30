@@ -6,6 +6,24 @@ from typing import ClassVar
 from whatsthedamage.config.auth_config import AuthConfig
 
 
+def env_flag(name: str, default: str = "false") -> bool:
+    """Parse a WHATSTHEDAMAGE_* boolean environment flag.
+
+    The flag is enabled only by the exact value "true"
+    (case-insensitive), consistent with the
+    WHATSTHEDAMAGE_HSTS_ENABLED convention; values like "1", "yes",
+    and "on" leave it off.
+
+    Args:
+        name: Environment variable name to read.
+        default: Value assumed when the variable is unset.
+
+    Returns:
+        True only when the resolved value is "true".
+    """
+    return os.getenv(name, default).lower() == "true"
+
+
 class FlaskAppConfig:
     """Flask-specific application settings (uploads, database, rate limits, CORS)."""
 
@@ -34,6 +52,12 @@ class FlaskAppConfig:
         )
         if origin.strip()
     ]
+
+    # Trusted proxy configuration
+    # When true, X-Forwarded-For is honored for client-IP extraction
+    # (single trusted reverse proxy deployment). Default off:
+    # the header is client-forgeable, so the direct socket IP is used.
+    TRUSTED_PROXY: bool = env_flag("WHATSTHEDAMAGE_TRUSTED_PROXY")
 
     # Security header configuration
     HSTS_ENABLED: bool = os.getenv("WHATSTHEDAMAGE_HSTS_ENABLED", "true").lower() == "true"

@@ -12,6 +12,7 @@ from flask import Response, current_app, jsonify, request
 from werkzeug.datastructures import FileStorage
 from werkzeug.exceptions import BadRequest
 
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.models.api.requests import ProcessingRequest
 
 if TYPE_CHECKING:
@@ -29,33 +30,33 @@ from whatsthedamage.services.transaction_import_service import TransactionImport
 
 
 def create_error_response(
-    message: str, status_code: int = 400, error_code: str | None = None, retry_after: int | None = None
-) -> tuple[dict[str, str], int]:
+    message: str, status_code: int = 400, error_code: ErrorCode | None = None, retry_after: int | None = None
+) -> tuple[dict[str, str | int], int]:
     """Create a standardized error response.
 
     Single error shape for all API failures: a human-readable
-    message, an optional machine-readable code, and an optional
-    retry_after hint for rate limiting.
+    message, an optional machine-readable code from the registry, and
+    an optional retry_after hint (integer seconds) for rate limiting.
 
     Args:
         message: Human-readable error message.
         status_code: HTTP status code.
-        error_code: Machine-readable error code.
+        error_code: Machine-readable error code from the ErrorCode registry.
         retry_after: Seconds to wait before retry (for rate limiting).
 
     Returns:
         Tuple of (error_dict, status_code).
     """
-    error_dict: dict[str, str] = {"error": message}
-    if error_code:
+    error_dict: dict[str, str | int] = {"error": message}
+    if error_code is not None:
         error_dict["code"] = error_code
     if retry_after is not None:
-        error_dict["retry_after"] = str(retry_after)
+        error_dict["retry_after"] = retry_after
     return error_dict, status_code
 
 
 def json_error_response(
-    message: str, status_code: int = 400, error_code: str | None = None, retry_after: int | None = None
+    message: str, status_code: int = 400, error_code: ErrorCode | None = None, retry_after: int | None = None
 ) -> tuple[Response, int]:
     """Create a standardized JSON error response.
 
@@ -65,7 +66,7 @@ def json_error_response(
     Args:
         message: Human-readable error message.
         status_code: HTTP status code.
-        error_code: Machine-readable error code.
+        error_code: Machine-readable error code from the ErrorCode registry.
         retry_after: Seconds to wait before retry (for rate limiting).
 
     Returns:

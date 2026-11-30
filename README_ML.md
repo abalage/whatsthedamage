@@ -24,12 +24,12 @@ The ML module follows a layered architecture with significant improvements:
 The following transformers are used for feature engineering, also referenced in the source code as feature columns:
 
 1. `type`:
-	- Transformation: [TfidfVectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
-	- Description: Text feature representing the transaction type, processed with TF-IDF and Hungarian stop words.
+	- Transformation: [HashingVectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.HashingVectorizer.html)
+	- Description: Text feature representing the transaction type, lowercased with accents stripped and hashed. The `HashingVectorizer` stores no vocabulary, so the trained model can be distributed without leaking training data (the distribution privacy contract, AD-11 in `ARCHITECTURE.md`). The default configuration does not apply stop-word filtering; `TfidfVectorizer` remains available as a non-default backward-compatibility fallback (`MLConfig.use_hashing_vectorizer = False`) for non-distributed models and is the only path that uses the configured Hungarian stop-word list.
 
 2. `partner`:
-	 - Transformation: [TfidfVectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
-	 - Description: Text feature representing the transaction partner, processed with TF-IDF and custom stop words. The text undergoes ML-specific cleaning using the self-contained `TextCorrectionService` for consistent preprocessing.
+	 - Transformation: [HashingVectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.HashingVectorizer.html)
+	 - Description: Text feature representing the transaction partner, lowercased with accents stripped and hashed; the same no-vocabulary guarantee applies (the custom partner stop-word list is likewise used only by the TF-IDF fallback). The text undergoes ML-specific cleaning using the self-contained `TextCorrectionService` for consistent preprocessing.
 
 3. `amount`:
 	 - Transformation: [FunctionTransformer](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.FunctionTransformer.html) with `numpy.sign`

@@ -1,3 +1,6 @@
+import os
+import time
+
 import pytest
 
 from whatsthedamage.models.domain.account import Account
@@ -394,3 +397,66 @@ def test_build_detail_rows_with_notice(builder, mapping):
     assert details[0].notice == "Invoice payment"
     assert details[1].notice == ""  # No notice provided, defaults to empty string
     assert details[0].merchant == "Grocery Store"
+
+
+@pytest.fixture
+def fixture_non_utc_timezone(request):
+    """Run a test with the process timezone set away from UTC."""
+    old_tz = os.environ.get("TZ")
+    os.environ["TZ"] = request.param
+    time.tzset()
+    yield request.param
+    if old_tz is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = old_tz
+    time.tzset()
+
+
+@pytest.mark.parametrize("fixture_non_utc_timezone", ["America/New_York", "Europe/Budapest"], indirect=True)
+def test_month_id_derived_in_utc(builder, mapping, fixture_non_utc_timezone):
+    """Test that month_id is derived in UTC regardless of the server timezone (AD-6).
+
+    America/New_York is the distinguishing case (start-of-month UTC midnight
+    renders as the previous month there pre-fix); Europe/Budapest is an
+    east-of-UTC timezone-independence smoke case.
+    """
+    rows = [
+        CsvRow(
+            {"date": "2026-11-30", "amount": "-10.0", "currency": "USD", "partner": "Shop", "type": "purchase"},
+            mapping,
+        ),
+    ]
+
+    details = builder._build_detail_rows(rows)
+
+    # Start-of-month epoch (2026-11-01T00:00Z) must key to 2026-11 even when
+    # the server's local timezone would render it as 2026-10-31 (New York).
+    assert details[0].month_id == "2026-11"
+
+
+@pytest.mark.parametrize("fixture_non_utc_timezone", ["America/New_York", "Europe/Budapest"], indirect=True)
+def test_month_id_stable_across_year_boundary(builder, mapping, fixture_non_utc_timezone):
+    """Test that month_id does not shift into the previous year west of UTC (AD-6)."""
+    rows = [
+        CsvRow(
+            {"date": "2026-01-15", "amount": "-10.0", "currency": "USD", "partner": "Shop", "type": "purchase"},
+            mapping,
+        ),
+    ]
+
+    details = builder._build_detail_rows(rows)
+
+    assert details[0].month_id == "2026-01"
+
+
+def test_month_id_is_none_without_date(builder, mapping):
+    """Test that month_id is None when the row carries no date."""
+    rows = [
+        CsvRow({"date": "", "amount": "-10.0", "currency": "USD", "partner": "Shop", "type": "purchase"}, mapping),
+    ]
+
+    details = builder._build_detail_rows(rows)
+
+    assert len(details) == 1
+    assert details[0].month_id is None

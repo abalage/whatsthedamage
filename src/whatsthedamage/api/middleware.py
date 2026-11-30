@@ -11,6 +11,7 @@ Implements US-9 of the user-driven transaction categorization epic:
 from flask import Blueprint, Flask, Response, current_app, jsonify, request
 
 from whatsthedamage.api.auth_decorators import authenticate_request
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.api.helpers import json_error_response
 
 # v2 routes that intentionally remain public. They expose static
@@ -90,7 +91,7 @@ def rate_limit_response(retry_after: int) -> Response:
         JSON 429 response.
     """
     response, status_code = json_error_response(
-        f"Too many requests. Try again in {retry_after} seconds.", 429, "RATE_LIMIT_EXCEEDED", retry_after
+        f"Too many requests. Try again in {retry_after} seconds.", 429, ErrorCode.RATE_LIMIT_EXCEEDED, retry_after
     )
     response.status_code = status_code
     response.headers["Retry-After"] = str(retry_after)

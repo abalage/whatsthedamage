@@ -133,6 +133,19 @@ class TestApiRateLimit:
         assert response.get_json()["code"] == "RATE_LIMIT_EXCEEDED"
         assert int(response.headers["Retry-After"]) >= 0
 
+    def test_rate_limit_body_retry_after_is_integer(self, api_app: Flask) -> None:
+        """The 429 body carries retry_after as a JSON integer that
+        matches the Retry-After header value."""
+        api_app.config["RATE_LIMIT_API_MAX"] = 1
+        client = api_app.test_client()
+        assert client.get("/api/v2/categories").status_code == 200
+        response = client.get("/api/v2/categories")
+        assert response.status_code == 429
+        body = response.get_json()
+        assert isinstance(body["retry_after"], int)
+        assert not isinstance(body["retry_after"], bool)
+        assert body["retry_after"] == int(response.headers["Retry-After"])
+
     def test_heavy_endpoint_rate_limit_returns_429(self, api_app: Flask) -> None:
         """POST /processing-results gets a stricter bucket than the
         general limit, independent of authentication."""

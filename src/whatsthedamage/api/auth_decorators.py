@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, ParamSpec, TypeVar, cast
 
 from flask import current_app, jsonify, request
 
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.api.helpers import json_error_response
 
 if TYPE_CHECKING:
@@ -131,19 +132,23 @@ def require_csrf(f: Callable[P, T]) -> Callable[P, T]:
         # Get session from request context (set by @require_authentication)
         session = getattr(request, "session", None)
         if not session:
-            return json_error_response("CSRF token requires authenticated session", 403, "CSRF_SESSION_REQUIRED")
+            return json_error_response(
+                "CSRF token requires authenticated session", 403, ErrorCode.CSRF_SESSION_REQUIRED
+            )
 
         # Get CSRF token from header
         csrf_token = request.headers.get("X-CSRF-Token")
         if not csrf_token:
-            return json_error_response("CSRF token required for state-changing requests", 403, "CSRF_TOKEN_MISSING")
+            return json_error_response(
+                "CSRF token required for state-changing requests", 403, ErrorCode.CSRF_TOKEN_MISSING
+            )
 
         # Validate CSRF token
         if not session.csrf_token_hash:
-            return json_error_response("Session has no CSRF token", 403, "CSRF_TOKEN_NOT_SET")
+            return json_error_response("Session has no CSRF token", 403, ErrorCode.CSRF_TOKEN_NOT_SET)
 
         if not auth_service.validate_csrf_token(csrf_token, session.csrf_token_hash):
-            return json_error_response("Invalid CSRF token", 403, "CSRF_TOKEN_INVALID")
+            return json_error_response("Invalid CSRF token", 403, ErrorCode.CSRF_TOKEN_INVALID)
 
         return f(*args, **kwargs)
 

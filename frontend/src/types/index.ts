@@ -24,7 +24,7 @@ export interface ApiErrorBody {
   message?: string;
   detail?: string;
   code?: string;
-  retry_after?: string;
+  retry_after?: number;
 }
 
 /**

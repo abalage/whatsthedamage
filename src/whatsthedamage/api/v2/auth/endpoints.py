@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 from flask import Blueprint, Response, current_app, jsonify, request
 
 from whatsthedamage.api.auth_decorators import require_auth_and_csrf
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.api.helpers import json_error_response
 from whatsthedamage.api.middleware import (
     PUBLIC_AUTH_ROUTES,
@@ -303,16 +304,16 @@ def register() -> tuple[Response, int]:
 
         data = request.get_json()
         if not data:
-            return json_error_response("Request body is required", 400, "MISSING_BODY")
+            return json_error_response("Request body is required", 400, ErrorCode.MISSING_BODY)
 
         username = data.get("username")
         password = data.get("password")
 
         if not username or not isinstance(username, str):
-            return json_error_response("Username is required", 400, "MISSING_USERNAME")
+            return json_error_response("Username is required", 400, ErrorCode.MISSING_USERNAME)
 
         if not password or not isinstance(password, str):
-            return json_error_response("Password is required", 400, "MISSING_PASSWORD")
+            return json_error_response("Password is required", 400, ErrorCode.MISSING_PASSWORD)
 
         ip_address = get_client_ip()
         user_agent = _get_user_agent()
@@ -331,11 +332,11 @@ def register() -> tuple[Response, int]:
         return jsonify(response_data), 201
 
     except UsernameExistsError as e:
-        return json_error_response(str(e), 409, "USERNAME_EXISTS")
+        return json_error_response(str(e), 409, ErrorCode.USERNAME_EXISTS)
     except PasswordTooWeakError as e:
-        return json_error_response(str(e), 422, "PASSWORD_TOO_WEAK")
+        return json_error_response(str(e), 422, ErrorCode.PASSWORD_TOO_WEAK)
     except ValueError as e:
-        return json_error_response(str(e), 400, "VALIDATION_ERROR")
+        return json_error_response(str(e), 400, ErrorCode.VALIDATION_ERROR)
 
 
 @auth_bp.route("/register/confirm", methods=["POST"])
@@ -393,16 +394,16 @@ def register_confirm() -> tuple[Response, int]:
 
         data = request.get_json(silent=True)
         if not data:
-            return json_error_response("Request body is required", 400, "MISSING_BODY")
+            return json_error_response("Request body is required", 400, ErrorCode.MISSING_BODY)
 
         pending_token = data.get("pending_token")
         recovery_code = data.get("recovery_code")
 
         if not pending_token or not isinstance(pending_token, str):
-            return json_error_response("Pending token is required", 400, "MISSING_PENDING_TOKEN")
+            return json_error_response("Pending token is required", 400, ErrorCode.MISSING_PENDING_TOKEN)
 
         if not recovery_code or not isinstance(recovery_code, str):
-            return json_error_response("Recovery code is required", 400, "MISSING_RECOVERY_CODE")
+            return json_error_response("Recovery code is required", 400, ErrorCode.MISSING_RECOVERY_CODE)
 
         ip_address = get_client_ip()
         user_agent = _get_user_agent()
@@ -428,9 +429,9 @@ def register_confirm() -> tuple[Response, int]:
         return response, 200
 
     except InvalidCredentialsError:
-        return json_error_response("Invalid or expired registration", 401, "REGISTRATION_INVALID")
+        return json_error_response("Invalid or expired registration", 401, ErrorCode.REGISTRATION_INVALID)
     except ValueError as e:
-        return json_error_response(str(e), 400, "VALIDATION_ERROR")
+        return json_error_response(str(e), 400, ErrorCode.VALIDATION_ERROR)
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -473,17 +474,17 @@ def login() -> tuple[Response, int]:
     try:
         data = request.get_json()
         if not data:
-            return json_error_response("Request body is required", 400, "MISSING_BODY")
+            return json_error_response("Request body is required", 400, ErrorCode.MISSING_BODY)
 
         username = data.get("username")
         password = data.get("password")
         remember_me = data.get("rememberMe") or data.get("remember_me", False)
 
         if not username or not isinstance(username, str):
-            return json_error_response("Username is required", 400, "MISSING_USERNAME")
+            return json_error_response("Username is required", 400, ErrorCode.MISSING_USERNAME)
 
         if not password or not isinstance(password, str):
-            return json_error_response("Password is required", 400, "MISSING_PASSWORD")
+            return json_error_response("Password is required", 400, ErrorCode.MISSING_PASSWORD)
 
         # Check rate limiting
         rate_limit_exceeded, retry_after = _get_rate_limit_service().check_login_rate_limit(
@@ -520,16 +521,16 @@ def login() -> tuple[Response, int]:
         return response, 200
 
     except InvalidCredentialsError:
-        return json_error_response("Invalid username or password", 401, "INVALID_CREDENTIALS")
+        return json_error_response("Invalid username or password", 401, ErrorCode.INVALID_CREDENTIALS)
     except AccountInactiveError:
-        return json_error_response("Account is inactive", 403, "ACCOUNT_INACTIVE")
+        return json_error_response("Account is inactive", 403, ErrorCode.ACCOUNT_INACTIVE)
     except AccountDeletionPendingError:
-        return json_error_response("Account is scheduled for deletion", 403, "ACCOUNT_DELETION_PENDING")
+        return json_error_response("Account is scheduled for deletion", 403, ErrorCode.ACCOUNT_DELETION_PENDING)
     except ValueError:
-        return json_error_response("Login failed", 401, "AUTHENTICATION_FAILED")
+        return json_error_response("Login failed", 401, ErrorCode.AUTHENTICATION_FAILED)
     except Exception:
         logger.exception("Login failed with unexpected exception")
-        return json_error_response("Login failed", 500, "INTERNAL_ERROR")
+        return json_error_response("Login failed", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/logout", methods=["POST"])
@@ -567,7 +568,7 @@ def logout() -> tuple[Response, int]:
             success = False
 
         if not success:
-            return json_error_response("Session not found", 401, "INVALID_SESSION")
+            return json_error_response("Session not found", 401, ErrorCode.INVALID_SESSION)
 
         # Create response with cleared cookies
         response = jsonify({"message": "Successfully logged out"})
@@ -578,7 +579,7 @@ def logout() -> tuple[Response, int]:
 
     except Exception:
         logger.exception("Logout failed with unexpected exception")
-        return json_error_response("Logout failed", 500, "INTERNAL_ERROR")
+        return json_error_response("Logout failed", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/me", methods=["GET"])
@@ -664,37 +665,37 @@ def update_me() -> tuple[Response, int]:
     try:
         data = request.get_json(silent=True)
         if not data:
-            return json_error_response("Request body is required", 400, "VALIDATION_ERROR")
+            return json_error_response("Request body is required", 400, ErrorCode.VALIDATION_ERROR)
 
         if "username" not in data and "opt_in_sharing" not in data:
-            return json_error_response("username or opt_in_sharing is required", 400, "VALIDATION_ERROR")
+            return json_error_response("username or opt_in_sharing is required", 400, ErrorCode.VALIDATION_ERROR)
 
         updated_user: UserDB | None = None
 
         if "opt_in_sharing" in data:
             opt_in_sharing = data["opt_in_sharing"]
             if not isinstance(opt_in_sharing, bool):
-                return json_error_response("opt_in_sharing must be a boolean", 400, "VALIDATION_ERROR")
+                return json_error_response("opt_in_sharing must be a boolean", 400, ErrorCode.VALIDATION_ERROR)
             updated_user = _get_account_service().update_opt_in_sharing(cast(int, user.id), opt_in_sharing)
 
         if "username" in data:
             new_username = data["username"]
             if not isinstance(new_username, str):
-                return json_error_response("username must be a string", 400, "VALIDATION_ERROR")
+                return json_error_response("username must be a string", 400, ErrorCode.VALIDATION_ERROR)
             updated_user = _get_account_service().update_username(user, new_username)
 
         if updated_user is None:
-            return json_error_response("User not found", 404, "USER_NOT_FOUND")
+            return json_error_response("User not found", 404, ErrorCode.USER_NOT_FOUND)
 
         return jsonify({"user": _user_payload(updated_user)}), 200
 
     except UsernameExistsError as e:
-        return json_error_response(str(e), 409, "USERNAME_EXISTS")
+        return json_error_response(str(e), 409, ErrorCode.USERNAME_EXISTS)
     except ValueError as e:
-        return json_error_response(str(e), 400, "VALIDATION_ERROR")
+        return json_error_response(str(e), 400, ErrorCode.VALIDATION_ERROR)
     except Exception:
         logger.exception("User settings update failed with unexpected exception")
-        return json_error_response("Failed to update user settings", 500, "INTERNAL_ERROR")
+        return json_error_response("Failed to update user settings", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/me/password", methods=["PUT"])
@@ -736,24 +737,24 @@ def change_password() -> tuple[Response, int]:
         new_password = data.get("new_password") if data else None
 
         if not current_password or not isinstance(current_password, str):
-            return json_error_response("Current password is required", 400, "MISSING_CURRENT_PASSWORD")
+            return json_error_response("Current password is required", 400, ErrorCode.MISSING_CURRENT_PASSWORD)
 
         if not new_password or not isinstance(new_password, str):
-            return json_error_response("New password is required", 400, "MISSING_NEW_PASSWORD")
+            return json_error_response("New password is required", 400, ErrorCode.MISSING_NEW_PASSWORD)
 
         _get_account_service().change_password(user, current_password, new_password, session)
 
         return jsonify({"message": "Password changed"}), 200
 
     except PasswordTooWeakError as e:
-        return json_error_response(str(e), 422, "PASSWORD_TOO_WEAK")
+        return json_error_response(str(e), 422, ErrorCode.PASSWORD_TOO_WEAK)
     except InvalidPasswordError:
-        return json_error_response("Invalid current password", 401, "INVALID_CREDENTIALS")
+        return json_error_response("Invalid current password", 401, ErrorCode.INVALID_CREDENTIALS)
     except ValueError as e:
-        return json_error_response(str(e), 400, "VALIDATION_ERROR")
+        return json_error_response(str(e), 400, ErrorCode.VALIDATION_ERROR)
     except Exception:
         logger.exception("Password change failed with unexpected exception")
-        return json_error_response("Failed to change password", 500, "INTERNAL_ERROR")
+        return json_error_response("Failed to change password", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/me/recovery-code", methods=["POST"])
@@ -805,7 +806,7 @@ def regenerate_recovery_code() -> tuple[Response, int]:
         password = data.get("password") if data else None
 
         if not password or not isinstance(password, str):
-            return json_error_response("Password is required", 400, "MISSING_PASSWORD")
+            return json_error_response("Password is required", 400, ErrorCode.MISSING_PASSWORD)
 
         rate_limit_exceeded, retry_after = _get_rate_limit_service().check_recovery_regen_rate_limit(
             user_id=cast(int, user.id), ip_address=get_client_ip()
@@ -822,12 +823,12 @@ def regenerate_recovery_code() -> tuple[Response, int]:
         return jsonify({"new_recovery_code": new_recovery_code}), 200
 
     except InvalidPasswordError:
-        return json_error_response("Invalid current password", 401, "INVALID_CREDENTIALS")
+        return json_error_response("Invalid current password", 401, ErrorCode.INVALID_CREDENTIALS)
     except ValueError as e:
-        return json_error_response(str(e), 400, "VALIDATION_ERROR")
+        return json_error_response(str(e), 400, ErrorCode.VALIDATION_ERROR)
     except Exception:
         logger.exception("Recovery code regeneration failed with unexpected exception")
-        return json_error_response("Failed to regenerate recovery code", 500, "INTERNAL_ERROR")
+        return json_error_response("Failed to regenerate recovery code", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/me/export", methods=["GET"])
@@ -853,7 +854,7 @@ def export_me() -> tuple[Response, int]:
     try:
         export_service = current_app.extensions.get("data_export_service")
         if export_service is None:
-            return json_error_response("Data export is not available", 500, "INTERNAL_ERROR")
+            return json_error_response("Data export is not available", 500, ErrorCode.INTERNAL_ERROR)
 
         payload = export_service.build_export(cast(int, user.id), _user_payload(user))
 
@@ -863,7 +864,7 @@ def export_me() -> tuple[Response, int]:
 
     except Exception:
         logger.exception("Data export failed with unexpected exception")
-        return json_error_response("Failed to export data", 500, "INTERNAL_ERROR")
+        return json_error_response("Failed to export data", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/account", methods=["DELETE"])
@@ -909,17 +910,19 @@ def delete_account() -> tuple[Response, int]:
         data = request.get_json(silent=True)
         password = data.get("password") if data else None
         if not password or not isinstance(password, str):
-            return json_error_response("Password is required", 400, "MISSING_PASSWORD")
+            return json_error_response("Password is required", 400, ErrorCode.MISSING_PASSWORD)
 
         revoke_shared_corrections = False
         if data and "revoke_shared_corrections" in data:
             revoke_shared_corrections = data["revoke_shared_corrections"]
             if not isinstance(revoke_shared_corrections, bool):
-                return json_error_response("revoke_shared_corrections must be a boolean", 400, "VALIDATION_ERROR")
+                return json_error_response(
+                    "revoke_shared_corrections must be a boolean", 400, ErrorCode.VALIDATION_ERROR
+                )
 
         retention_service = current_app.extensions.get("retention_service")
         if retention_service is None:
-            return json_error_response("Account deletion is not available", 500, "INTERNAL_ERROR")
+            return json_error_response("Account deletion is not available", 500, ErrorCode.INTERNAL_ERROR)
 
         scheduled_deletion_at = cast("RetentionService", retention_service).request_account_deletion(
             user, password, revoke_shared_corrections=revoke_shared_corrections
@@ -933,12 +936,12 @@ def delete_account() -> tuple[Response, int]:
         return response, 200
 
     except InvalidPasswordError:
-        return json_error_response("Invalid password", 401, "INVALID_CREDENTIALS")
+        return json_error_response("Invalid password", 401, ErrorCode.INVALID_CREDENTIALS)
     except ValueError as e:
-        return json_error_response(str(e), 400, "VALIDATION_ERROR")
+        return json_error_response(str(e), 400, ErrorCode.VALIDATION_ERROR)
     except Exception:
         logger.exception("Account deletion scheduling failed with unexpected exception")
-        return json_error_response("Failed to schedule account deletion", 500, "INTERNAL_ERROR")
+        return json_error_response("Failed to schedule account deletion", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/reset-password", methods=["POST"])
@@ -992,7 +995,7 @@ def reset_password() -> tuple[Response, int]:
     try:
         data = request.get_json()
         if not data:
-            return json_error_response("Request body is required", 400, "MISSING_BODY")
+            return json_error_response("Request body is required", 400, ErrorCode.MISSING_BODY)
 
         username = data.get("username")
         recovery_code = data.get("recoveryCode")
@@ -1000,13 +1003,13 @@ def reset_password() -> tuple[Response, int]:
 
         # Validate all fields are present and non-empty strings
         if not username or not isinstance(username, str) or not username.strip():
-            return json_error_response("Username is required", 400, "MISSING_USERNAME")
+            return json_error_response("Username is required", 400, ErrorCode.MISSING_USERNAME)
 
         if not recovery_code or not isinstance(recovery_code, str) or not recovery_code.strip():
-            return json_error_response("Recovery code is required", 400, "MISSING_RECOVERY_CODE")
+            return json_error_response("Recovery code is required", 400, ErrorCode.MISSING_RECOVERY_CODE)
 
         if not new_password or not isinstance(new_password, str) or not new_password.strip():
-            return json_error_response("New password is required", 400, "MISSING_NEW_PASSWORD")
+            return json_error_response("New password is required", 400, ErrorCode.MISSING_NEW_PASSWORD)
 
         # Check rate limiting (by IP address only, since username may not be valid)
         rate_limit_exceeded, retry_after = _get_rate_limit_service().check_recovery_rate_limit(
@@ -1029,14 +1032,14 @@ def reset_password() -> tuple[Response, int]:
         return jsonify(response_data), 200
 
     except PasswordTooWeakError as e:
-        return json_error_response(str(e), 422, "PASSWORD_TOO_WEAK")
+        return json_error_response(str(e), 422, ErrorCode.PASSWORD_TOO_WEAK)
     except InvalidCredentialsError:
-        return json_error_response("Invalid username or recovery code", 401, "INVALID_CREDENTIALS")
+        return json_error_response("Invalid username or recovery code", 401, ErrorCode.INVALID_CREDENTIALS)
     except ValueError:
-        return json_error_response("Password reset failed", 401, "AUTHENTICATION_FAILED")
+        return json_error_response("Password reset failed", 401, ErrorCode.AUTHENTICATION_FAILED)
     except Exception:
         logger.exception("Password reset failed with unexpected exception")
-        return json_error_response("Password reset failed", 500, "INTERNAL_ERROR")
+        return json_error_response("Password reset failed", 500, ErrorCode.INTERNAL_ERROR)
 
 
 @auth_bp.route("/csrf-token", methods=["GET"])
@@ -1065,13 +1068,13 @@ def get_csrf_token() -> tuple[Response, int]:
         # Require authenticated session
         session_token = request.cookies.get("session_token")
         if not session_token:
-            return json_error_response("No session found", 401, "NOT_AUTHENTICATED")
+            return json_error_response("No session found", 401, ErrorCode.NOT_AUTHENTICATED)
 
         # Validate session and mint a token whose hash is persisted, so the
         # delivered cookie actually validates on subsequent requests
         result = _get_auth_service().validate_session(session_token)
         if not result:
-            return json_error_response("Invalid or expired session", 401, "INVALID_SESSION")
+            return json_error_response("Invalid or expired session", 401, ErrorCode.INVALID_SESSION)
 
         _user, session = result
         csrf_token = _get_auth_service().refresh_csrf_token(session)
@@ -1080,4 +1083,4 @@ def get_csrf_token() -> tuple[Response, int]:
         return response, 200
     except Exception:
         logger.exception("CSRF token generation failed with unexpected exception")
-        return json_error_response("Failed to generate CSRF token", 500, "INTERNAL_ERROR")
+        return json_error_response("Failed to generate CSRF token", 500, ErrorCode.INTERNAL_ERROR)

@@ -10,6 +10,7 @@ from typing import cast
 from flask import Blueprint, Response, jsonify, request
 
 from whatsthedamage.api.auth_decorators import require_authentication, require_csrf
+from whatsthedamage.api.error_codes import ErrorCode
 from whatsthedamage.api.helpers import (
     _get_correction_repository,
     _get_correction_service,
@@ -17,6 +18,7 @@ from whatsthedamage.api.helpers import (
     _get_statistical_service,
     _get_transaction_repository,
     handle_error,
+    json_error_response,
 )
 from whatsthedamage.models.api.responses import TransactionApi
 from whatsthedamage.models.database.transaction import Transaction as TransactionDB
@@ -395,9 +397,9 @@ def create_transaction_entity() -> tuple[Response, int]:
             dedup_hash,  # type: ignore[arg-type]
         )
         if existing:
-            return jsonify(
-                {"error": "Transaction with same deduplication hash already exists", "code": "DUPLICATE_TRANSACTION"}
-            ), 409
+            return json_error_response(
+                "Transaction with same deduplication hash already exists", 409, ErrorCode.DUPLICATE_TRANSACTION
+            )
 
         # Create new transaction
         transaction = TransactionDB(

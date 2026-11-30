@@ -51,8 +51,14 @@ def _configure_logging() -> None:
 
 
 def _create_flask_app() -> Flask:
-    """Create and return a Flask application instance."""
-    return Flask(__name__, template_folder="view/templates", static_folder="view/static")
+    """Create and return a Flask application instance.
+
+    Templating is deliberately disabled (template_folder=None): the
+    backend serves no HTML (AD-1). UI capabilities are v2 API endpoints
+    plus the SPA build served by the frontend_routes catch-all from the
+    static_folder, never server-rendered views.
+    """
+    return Flask(__name__, template_folder=None, static_folder="view/static")
 
 
 def _configure_flask_app(app: Flask, config_class: FlaskAppConfig | None = None) -> None:

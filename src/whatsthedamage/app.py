@@ -1,6 +1,7 @@
 """Flask application factory and configuration for whatsthedamage."""
 
 import os
+import sys
 from typing import cast
 
 from flask import Flask
@@ -16,6 +17,32 @@ from whatsthedamage.controllers.frontend_routes import frontend_bp
 from whatsthedamage.controllers.routes import bp as main_bp
 from whatsthedamage.services.service_container import ServiceContainer, create_service_container
 from whatsthedamage.utils.logging import LoggerAdapter, configure_logging, get_logger
+
+
+def _validate_secret_key() -> None:
+    """Fail fast when serving under gunicorn without an explicit secret key.
+
+    In multi-worker deployments (AD-12) the secret key must come from the
+    WHATSTHEDAMAGE_SECRET_KEY environment variable: the os.urandom(24)
+    fallback in AuthConfig generates a different key per worker process,
+    so sessions are signed inconsistently across workers and invalidated
+    on every restart. Gunicorn-served processes (workers and --preload
+    arbiters alike) are detected from the process's own argv and loaded
+    modules; single-process development boot keeps the random fallback
+    unchanged.
+
+    Raises:
+        RuntimeError: When the process is serving under gunicorn and
+            WHATSTHEDAMAGE_SECRET_KEY is unset, empty, or whitespace-only.
+    """
+    secret_key = os.getenv("WHATSTHEDAMAGE_SECRET_KEY", "")
+    if ("gunicorn" in sys.argv[0] or "gunicorn" in sys.modules) and not secret_key.strip():
+        raise RuntimeError(
+            "WHATSTHEDAMAGE_SECRET_KEY is not set: the in-code random "
+            "fallback is development-only (AD-12). Set "
+            "WHATSTHEDAMAGE_SECRET_KEY to a stable secret for "
+            "multi-worker gunicorn deployments."
+        )
 
 
 def _configure_logging() -> None:
@@ -310,6 +337,7 @@ def create_app(config_class: FlaskAppConfig | None = None, service_container: Se
     Returns:
         The configured Flask application.
     """
+    _validate_secret_key()
     _configure_logging()
     logger = get_logger(__name__)
     logger.info("Starting Flask application initialization")

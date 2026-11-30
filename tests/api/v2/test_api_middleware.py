@@ -1,14 +1,20 @@
 """Tests for the API middleware layer (US-9).
 
 Covers the blueprint-level authentication guard, the general and
-per-endpoint rate limits, registration rate limiting, and the
-security headers applied to every response.
+per-endpoint rate limits, registration rate limiting, the security
+headers applied to every response, and the trusted-proxy boundary
+that governs client-IP extraction (CAP-6).
 """
 
+import importlib
+import os
 import re
 
+import pytest
 from flask import Flask
 
+from whatsthedamage.api.middleware import get_client_ip
+from whatsthedamage.config import flask_config as flask_config_module
 from whatsthedamage.services.rate_limit_service import RateLimitService
 
 # URL rules that intentionally remain public: static reference data
@@ -193,6 +199,153 @@ class TestApiRateLimit:
         assert response.status_code == 429
         assert response.get_json()["code"] == "RATE_LIMIT_EXCEEDED"
         assert int(response.headers["Retry-After"]) > 0
+
+
+class TestTrustedProxyEnvConfig:
+    """WHATSTHEDAMAGE_TRUSTED_PROXY env-to-config activation path."""
+
+    @pytest.mark.parametrize(
+        ("env_value", "expected"),
+        [
+            ("true", True),
+            ("True", True),
+            ("TRUE", True),
+            ("false", False),
+            ("1", False),
+            ("yes", False),
+            ("on", False),
+            (None, False),
+        ],
+    )
+    def test_env_value_sets_config_flag(
+        self, monkeypatch: pytest.MonkeyPatch, env_value: str | None, expected: bool
+    ) -> None:
+        """FlaskAppConfig.TRUSTED_PROXY activates only on an exact,
+        case-insensitive "true"; unset, "false", and near-miss values
+        leave the flag off.
+
+        Reloading the config module re-evaluates the class attribute
+        under the patched environment, so a typo'd env var name or a
+        broken comparison in flask_config.py fails here instead of
+        silently never activating the flag in production.
+        """
+        original = os.environ.get("WHATSTHEDAMAGE_TRUSTED_PROXY")
+        try:
+            if env_value is None:
+                monkeypatch.delenv("WHATSTHEDAMAGE_TRUSTED_PROXY", raising=False)
+            else:
+                monkeypatch.setenv("WHATSTHEDAMAGE_TRUSTED_PROXY", env_value)
+            module = importlib.reload(flask_config_module)
+            assert module.FlaskAppConfig.TRUSTED_PROXY is expected
+        finally:
+            # Leave module and environment exactly as found so an
+            # ambient flag neither leaks into nor breaks other tests.
+            if original is None:
+                monkeypatch.delenv("WHATSTHEDAMAGE_TRUSTED_PROXY", raising=False)
+            else:
+                monkeypatch.setenv("WHATSTHEDAMAGE_TRUSTED_PROXY", original)
+            importlib.reload(flask_config_module)
+
+
+class TestGetClientIp:
+    """Trusted-proxy boundary for client-IP extraction (CAP-6)."""
+
+    # Direct-socket address used as the request's REMOTE_ADDR; distinct
+    # from every X-Forwarded-For value so the two sources cannot be
+    # confused in the assertions.
+    SOCKET_IP = "203.0.113.7"
+
+    def test_xff_ignored_by_default(self, api_app: Flask) -> None:
+        """With TRUSTED_PROXY off (the default per
+        TestTrustedProxyEnvConfig), a forged X-Forwarded-For header
+        has no effect: the direct socket IP is returned. The flag is
+        pinned explicitly so an ambient
+        WHATSTHEDAMAGE_TRUSTED_PROXY=true in the developer
+        environment cannot flip the app config and confuse this test."""
+        api_app.config["TRUSTED_PROXY"] = False
+        with api_app.test_request_context(
+            "/api/v2/categories",
+            environ_base={"REMOTE_ADDR": self.SOCKET_IP},
+            headers={"X-Forwarded-For": "1.2.3.4"},
+        ):
+            assert get_client_ip() == self.SOCKET_IP
+
+    def test_xff_honored_returns_rightmost_entry(self, api_app: Flask) -> None:
+        """With the flag on, the rightmost (proxy-appended) entry is
+        used; the leftmost client-supplied entry is not trusted."""
+        api_app.config["TRUSTED_PROXY"] = True
+        with api_app.test_request_context(
+            "/api/v2/categories",
+            environ_base={"REMOTE_ADDR": self.SOCKET_IP},
+            headers={"X-Forwarded-For": "1.2.3.4, 5.6.7.8"},
+        ):
+            assert get_client_ip() == "5.6.7.8"
+
+    def test_flag_on_without_xff_returns_socket_ip(self, api_app: Flask) -> None:
+        """With the flag on but no header, the socket IP is used —
+        the same fallback as without the flag."""
+        api_app.config["TRUSTED_PROXY"] = True
+        with api_app.test_request_context(
+            "/api/v2/categories",
+            environ_base={"REMOTE_ADDR": self.SOCKET_IP},
+        ):
+            assert get_client_ip() == self.SOCKET_IP
+
+    def test_flag_on_empty_xff_entries_fall_back_to_socket_ip(self, api_app: Flask) -> None:
+        """Entries that strip to empty are skipped, so a header of
+        only whitespace and commas never yields an empty string."""
+        api_app.config["TRUSTED_PROXY"] = True
+        with api_app.test_request_context(
+            "/api/v2/categories",
+            environ_base={"REMOTE_ADDR": self.SOCKET_IP},
+            headers={"X-Forwarded-For": "  ,  "},
+        ):
+            assert get_client_ip() == self.SOCKET_IP
+
+    def test_flag_on_rightmost_skips_trailing_empty_entries(self, api_app: Flask) -> None:
+        """Trailing empty entries are skipped; the rightmost
+        non-empty entry wins."""
+        api_app.config["TRUSTED_PROXY"] = True
+        with api_app.test_request_context(
+            "/api/v2/categories",
+            environ_base={"REMOTE_ADDR": self.SOCKET_IP},
+            headers={"X-Forwarded-For": "1.2.3.4, "},
+        ):
+            assert get_client_ip() == "1.2.3.4"
+
+
+class TestRateLimitClientIpModes:
+    """Rate-limit buckets key on the client IP in both trust modes."""
+
+    def test_forged_xff_cannot_dodge_bucket_without_flag(self, api_app: Flask) -> None:
+        """Flag-off mode: rotating forged X-Forwarded-For values from
+        one socket all share the socket-IP bucket and hit 429 at the
+        configured max. The flag is pinned explicitly so an ambient
+        WHATSTHEDAMAGE_TRUSTED_PROXY=true cannot flip the app config."""
+        api_app.config["TRUSTED_PROXY"] = False
+        api_app.config["RATE_LIMIT_API_MAX"] = 3
+        client = api_app.test_client()
+        for i in range(3):
+            response = client.get("/api/v2/categories", headers={"X-Forwarded-For": f"10.0.0.{i}"})
+            assert response.status_code == 200
+        response = client.get("/api/v2/categories", headers={"X-Forwarded-For": "10.0.0.99"})
+        assert response.status_code == 429
+        assert response.get_json()["code"] == "RATE_LIMIT_EXCEEDED"
+
+    def test_distinct_xff_ips_get_distinct_buckets_with_flag(self, api_app: Flask) -> None:
+        """Trusted mode: requests keyed by distinct proxy-appended XFF
+        IPs get distinct buckets, while a repeated IP exhausts its
+        own bucket."""
+        api_app.config["TRUSTED_PROXY"] = True
+        api_app.config["RATE_LIMIT_API_MAX"] = 2
+        client = api_app.test_client()
+        for _ in range(2):
+            response = client.get("/api/v2/categories", headers={"X-Forwarded-For": "1.2.3.4, 5.6.7.8"})
+            assert response.status_code == 200
+        response = client.get("/api/v2/categories", headers={"X-Forwarded-For": "1.2.3.4, 5.6.7.8"})
+        assert response.status_code == 429
+        response = client.get("/api/v2/categories", headers={"X-Forwarded-For": "1.2.3.4, 6.6.6.6"})
+        assert response.status_code == 200
 
 
 class TestSecurityHeaders:

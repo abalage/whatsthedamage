@@ -9,6 +9,25 @@ import { expect, vi } from 'vitest';
 // Note: window.location.reload cannot be mocked in setup due to JSDOM restrictions.
 // Tests will mock it individually as needed.
 
+// Node >= 26 defines experimental `localStorage`/`sessionStorage` globals on
+// globalThis (inert unless --localstorage-file is passed). Vitest only copies
+// jsdom window keys that are not already present on the Node global, so the
+// jsdom storage implementations would be shadowed by Node's stubs. Re-expose
+// the storage objects of the environment's own JSDOM instance instead.
+const jsdomWindow = (globalThis as { jsdom?: { window: Window } }).jsdom?.window;
+if (jsdomWindow) {
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: jsdomWindow.localStorage,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    value: jsdomWindow.sessionStorage,
+    writable: true,
+    configurable: true,
+  });
+}
+
 // Add Vitest matchers
 expect.extend({
   /**

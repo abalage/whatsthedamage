@@ -11,19 +11,28 @@
 const isDev = import.meta.env.DEV
 
 export const logger = {
-  /** Diagnostic output, suppressed in production builds */
+  /**
+   * Diagnostic output, suppressed in production builds
+   * @param args - Values to log, forwarded to console.debug
+   */
   debug(...args: unknown[]): void {
     if (isDev) {
       console.debug(...args)
     }
   },
-  /** Warnings, suppressed in production builds */
+  /**
+   * Warnings, suppressed in production builds
+   * @param args - Values to log, forwarded to console.warn
+   */
   warn(...args: unknown[]): void {
     if (isDev) {
       console.warn(...args)
     }
   },
-  /** Errors, always reported */
+  /**
+   * Errors, always reported
+   * @param args - Values to log, forwarded to console.error
+   */
   error(...args: unknown[]): void {
     console.error(...args)
   }

@@ -173,14 +173,14 @@ const aggregateRowData = computed(() => {
       }
 
       // Apply formatter
-      const effectiveFormatter = column.aggregate?.formatter || aggregateRow.formatter
+      const effectiveFormatter = column.aggregate?.formatter ?? aggregateRow.formatter
       row[column.key] = effectiveFormatter ? effectiveFormatter(value, column.key) : value
     })
 
     // Set row label for the first column (or as specified)
     if (props.columns.length > 0) {
       const firstColumnKey = props.columns[0].key
-      const label = aggregateRow.label || getDefaultLabelForType(aggregateRow.type, $gettext)
+      const label = aggregateRow.label ?? getDefaultLabelForType(aggregateRow.type, $gettext)
       // Only set label if not already set by custom calculator
       if (row[firstColumnKey] === '' || row[firstColumnKey] == null) {
         row[firstColumnKey] = label
@@ -197,9 +197,11 @@ const aggregateRowData = computed(() => {
  * a component instance per plain cell measurably slows large tables.
  * Body-row component cells are also rendered inline; TableCell remains
  * for formatted cells and the aggregate rows.
+ * @param column - Column definition to check
+ * @returns Whether the cell needs the TableCell component
  */
 function needsCellComponent(column: Column): boolean {
-  return Boolean(column.component || column.formatValue)
+  return Boolean(column.component ?? column.formatValue)
 }
 
 // Separate aggregate rows for header and footer

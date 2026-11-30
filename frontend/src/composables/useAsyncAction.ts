@@ -12,7 +12,6 @@ import { ref, type Ref } from 'vue'
 
 /**
  * Creates a wrapped async action with loading and error state.
- *
  * @returns Object with isLoading, error refs and the run function
  */
 export function useAsyncAction(): {

@@ -47,6 +47,8 @@ export interface PageTitleResult {
 
 /**
  * Type guard to check if value is a ComputedRef
+ * @param value - Value to check
+ * @returns True if the value is a ComputedRef
  */
 function isComputedRef<T>(value: unknown): value is ComputedRef<T> {
   return typeof value === 'object' && value !== null && 'value' in value

@@ -19,6 +19,9 @@ import type { RegressionPoint } from '../src/js/regression';
 
 /**
  * Creates an array of regression points from x and y arrays
+ * @param xValues - X coordinates of the points
+ * @param yValues - Y coordinates of the points
+ * @returns Array of {x, y} regression points
  */
 function createPoints(xValues: number[], yValues: number[]): RegressionPoint[] {
   if (xValues.length !== yValues.length) {
@@ -29,6 +32,8 @@ function createPoints(xValues: number[], yValues: number[]): RegressionPoint[] {
 
 /**
  * Rounds a number to 10 decimal places for comparison
+ * @param value - Number to round
+ * @returns The value rounded to 10 decimal places
  */
 function roundTo10Decimal(value: number): number {
   return Math.round(value * 1e10) / 1e10;

@@ -31,18 +31,38 @@ const CORRECTED_COLUMNS = ['category_id', 'merchant', 'notice'] as const
 
 // A field is corrected when its applied value differs from its original;
 // rows created by the current API always carry the original values
+/**
+ * Checks whether the category of a transaction is corrected
+ * @param txn - Transaction to check
+ * @returns True if the applied category differs from the original
+ */
 export function isCategoryCorrected(txn: TransactionListItem): boolean {
   return txn.category_id !== txn.original_category_id
 }
 
+/**
+ * Checks whether the merchant of a transaction is corrected
+ * @param txn - Transaction to check
+ * @returns True if a partner is set and differs from the original
+ */
 export function isMerchantCorrected(txn: TransactionListItem): boolean {
   return txn.partner !== null && txn.partner !== txn.original_partner
 }
 
+/**
+ * Checks whether the notice of a transaction is corrected
+ * @param txn - Transaction to check
+ * @returns True if the applied notice differs from the original
+ */
 export function isNoticeCorrected(txn: TransactionListItem): boolean {
   return txn.notice !== txn.original_notice
 }
 
+/**
+ * Checks whether any correctable field of a transaction is corrected
+ * @param txn - Transaction to check
+ * @returns True if the category, merchant, or notice is corrected
+ */
 export function isCorrected(txn: TransactionListItem): boolean {
   return (
     isCategoryCorrected(txn) ||
@@ -54,6 +74,8 @@ export function isCorrected(txn: TransactionListItem): boolean {
 /**
  * Applied merchant value shown in the table, falling back to the
  * original partner when no correction exists
+ * @param txn - Transaction whose merchant value to return
+ * @returns Applied partner, falling back to the original partner, else ''
  */
 export function merchantOf(txn: TransactionListItem): string {
   return txn.partner ?? txn.original_partner ?? ''
@@ -61,6 +83,8 @@ export function merchantOf(txn: TransactionListItem): string {
 
 /**
  * Per-cell row ids used by the cell highlight lookup of the data table
+ * @param txn - Transaction to build the row ids for
+ * @returns Row ids keyed by corrected column key
  */
 export function correctedRowIds(
   txn: TransactionListItem
@@ -76,7 +100,6 @@ export function correctedRowIds(
  * Factory for the correctable table columns shared by the transaction
  * table pages: category (dropdown), merchant, notice, and the
  * edit-mode undo column.
- *
  * @param gettext - Translation function of the page
  * @param saveCorrection - Persists a correction (from
  *  useTransactionCorrections)
@@ -187,7 +210,6 @@ export interface TransactionCorrections {
  * and undone transactions replace their row in place. Errors from the
  * API are rethrown so the editing cell can display them inline;
  * successful operations are confirmed through the feedback store.
- *
  * @param transactions - Getter returning the current transaction list
  * @returns Correction persistence functions and the highlight map
  */

@@ -22,7 +22,6 @@ interface UseTableHighlightReturn {
 
 /**
  * Cell highlight resolution for a data table.
- *
  * @param cellHighlightsByRowId - Getter for the highlight map:
  *     row_id -> array of highlight types
  * @returns Cell highlight class resolver
@@ -30,6 +29,12 @@ interface UseTableHighlightReturn {
 export function useTableHighlight(
   cellHighlightsByRowId: () => Record<string, string[]> | undefined
 ): UseTableHighlightReturn {
+  /**
+   * Gets the highlight CSS classes for a specific cell of a row
+   * @param row - Table row data containing the `_rowIds` mapping
+   * @param columnKey - Column key of the cell
+   * @returns Array of CSS class names (without 'highlight-' prefix)
+   */
   function getCellHighlightClasses(row: Record<string, unknown>, columnKey: string): string[] {
     // Check if cell-level highlighting is enabled
     const highlights = cellHighlightsByRowId()

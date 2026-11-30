@@ -40,7 +40,6 @@ interface UseTableFilteringReturn {
 
 /**
  * Filter state and helpers for a data table.
- *
  * @param columns - Getter for the current column definitions
  * @param options - Callbacks invoked when the filter state changes
  * @returns Filter state and operations

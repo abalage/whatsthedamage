@@ -209,7 +209,7 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
       callbacks: {
         label: (context) => {
           const value = context.raw as number;
-          const label = context.dataset.label || '';
+          const label = context.dataset.label ?? '';
           return `${label}: ${value}`.trim();
         },
         // Show total for the bar in tooltip footer

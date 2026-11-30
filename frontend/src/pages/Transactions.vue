@@ -107,6 +107,7 @@ const allTransactions = computed(() => {
     : transactions.value
   return source.map(txn => ({
     date: formatDateISO(txn.date),
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- '' also marks an uncategorized transaction
     category_id: txn.category_id || UNCATEGORIZED,
     merchant: merchantOf(txn),
     amount: txn.amount?.toFixed(2) || '',
@@ -114,7 +115,7 @@ const allTransactions = computed(() => {
     account: txn.account,
     type: txn.transaction_type || '',
     confidence: txn.confidence?.toString() ?? '',
-    notice: txn.notice || '',
+    notice: txn.notice ?? '',
     corrected: isCorrected(txn),
     row_id: String(txn.id),
     transaction_id: txn.id,

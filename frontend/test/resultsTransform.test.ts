@@ -9,6 +9,8 @@ import type { TransactionListItem } from '../src/types/api';
 
 /**
  * Minimal transaction fixture
+ * @param overrides - Properties overriding the default transaction values
+ * @returns A complete transaction list item
  */
 function makeTransaction(overrides: Partial<TransactionListItem>): TransactionListItem {
   return {

@@ -24,6 +24,13 @@ export interface StatisticalAnalysisOptions {
  * Fetch transactions, optionally limited to a specific processing result
  * @param resultId - Result ID, or undefined to fetch transactions across all results
  * @param options - Filter and pagination options
+ * @param options.limit - Maximum number of transactions to return
+ * @param options.offset - Number of rows to skip before returning results
+ * @param options.account - Account name to filter transactions by
+ * @param options.categoryId - Category ID to filter transactions by
+ * @param options.month - Month (YYYY-MM) to filter transactions by
+ * @param options.sortBy - Column to sort the results by
+ * @param options.sortOrder - Sort direction, 'asc' or 'desc'
  * @returns Promise with TransactionListResponse
  */
 export async function fetchTransactionsByResult(
@@ -73,6 +80,11 @@ const MAX_FETCHED_TRANSACTIONS = 50000
  * limited request would silently drop rows.
  * @param resultId - Result ID, or undefined to fetch transactions across all results
  * @param options - Filter options (sorting applies to every page request)
+ * @param options.account - Account name to filter every page request by
+ * @param options.categoryId - Category ID to filter every page request by
+ * @param options.month - Month (YYYY-MM) to filter every page request by
+ * @param options.sortBy - Column to sort every page request by
+ * @param options.sortOrder - Sort direction, 'asc' or 'desc'
  * @returns Promise with the complete TransactionListResponse
  */
 export async function fetchAllTransactions(
@@ -148,6 +160,13 @@ export async function undoTransaction(
 /**
  * Fetch aggregated transaction data for drilldown views
  * @param params - Aggregation parameters
+ * @param params.result_id - Processing result ID to restrict the aggregation to
+ * @param params.account - Account name to filter by
+ * @param params.category_id - Category ID to filter by
+ * @param params.month - Month (YYYY-MM) to filter by
+ * @param params.group_by - Field to group the aggregated data by
+ * @param params.algorithms - Statistical algorithms to include
+ * @param params.direction - Direction of the aggregation, 'columns' or 'rows'
  * @returns Promise with AggregatedTransactionsResponse
  */
 export async function fetchAggregatedTransactions(params: {

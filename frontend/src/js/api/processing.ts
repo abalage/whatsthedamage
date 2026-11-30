@@ -16,10 +16,9 @@ import type {
 /**
  * Process transactions via API (multipart form upload; the browser
  * sets the Content-Type with boundary)
- *
  * @param formData - Form data containing CSV and config files
  * @returns Promise with processing result metadata (flat structure)
- * @throws AppError if processing fails
+ * @throws {AppError} if processing fails
  */
 export async function createTransaction(formData: FormData): Promise<ProcessingResultCreationResponse> {
   // The body is multipart; request() lets the browser set the

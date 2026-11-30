@@ -118,7 +118,7 @@ async function refreshCsrfToken(): Promise<string | undefined> {
  * @param options - Fetch options
  * @param allowCsrfRetry - Whether a rejected CSRF token may be retried
  * @returns Promise with parsed data
- * @throws AppError if the request fails
+ * @throws {AppError} if the request fails
  */
 export async function request<T>(
   url: string,

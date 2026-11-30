@@ -45,6 +45,9 @@ const newRecoveryCode = ref<string | undefined>(undefined)
 const showNewRecoveryCode = ref(false)
 const recoveryCodeRegenerated = ref(false)
 
+/**
+ *
+ */
 async function handleRegenerateRecoveryCode(): Promise<void> {
   recoveryCodeRegenerated.value = false
   showNewRecoveryCode.value = false
@@ -60,6 +63,9 @@ async function handleRegenerateRecoveryCode(): Promise<void> {
   }
 }
 
+/**
+ *
+ */
 function handleRecoveryCodeDone(): void {
   showNewRecoveryCode.value = false
   newRecoveryCode.value = undefined
@@ -80,6 +86,10 @@ const {
   run: runDeleteAccount
 } = useAsyncAction()
 
+/**
+ *
+ * @param event - The change event from the opt-in sharing toggle
+ */
 async function handleToggle(event: Event): Promise<void> {
   const target = event.target as HTMLInputElement
   const newValue = target.checked
@@ -95,6 +105,9 @@ async function handleToggle(event: Event): Promise<void> {
   }
 }
 
+/**
+ *
+ */
 async function handleChangeUsername(): Promise<void> {
   const trimmed = newUsername.value.trim()
   if (trimmed.length === 0 || trimmed === authStore.user?.username) {
@@ -110,6 +123,9 @@ async function handleChangeUsername(): Promise<void> {
   }
 }
 
+/**
+ *
+ */
 async function handleChangePassword(): Promise<void> {
   passwordChanged.value = false
   try {
@@ -124,6 +140,9 @@ async function handleChangePassword(): Promise<void> {
   }
 }
 
+/**
+ *
+ */
 async function handleExport(): Promise<void> {
   try {
     await runExport(async () => {
@@ -145,6 +164,9 @@ async function handleExport(): Promise<void> {
   }
 }
 
+/**
+ *
+ */
 async function handleDeleteAccount(): Promise<void> {
   try {
     await runDeleteAccount(() =>

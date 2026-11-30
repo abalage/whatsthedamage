@@ -43,6 +43,8 @@ export interface PopoverOptions {
 
 /**
  * Initialize a Bootstrap popover on an element
+ * @param el - Element to attach the popover to
+ * @param options - Popover options (content, placement, trigger, etc.)
  */
 function initPopover(el: HTMLElement, options: PopoverOptions): void {
   const bootstrap = (globalThis as unknown as Window).bootstrap as { Popover?: unknown } | undefined
@@ -71,6 +73,7 @@ function initPopover(el: HTMLElement, options: PopoverOptions): void {
 
 /**
  * Destroy Bootstrap popover on an element
+ * @param el - Element whose popover instance is disposed
  */
 function destroyPopover(el: HTMLElement): void {
   const bootstrap = (globalThis as unknown as Window).bootstrap as { Popover?: { getInstance: (el: Element) => unknown } } | undefined

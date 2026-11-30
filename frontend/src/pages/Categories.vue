@@ -17,6 +17,11 @@ import type { Column } from '../components/data/VueDataTable.vue'
 import { formatMonthYear, createMonthDate, extractMonthKey, getMonthKey } from '../js/dateUtils'
 
 // Helper function to format month key (YYYY-MM) to display format
+/**
+ *
+ * @param monthKey - The month key (YYYY-MM) to format
+ * @returns The formatted month label, or the original key when it is not a parseable month
+ */
 function formatMonthKey(monthKey: string): string {
   const normalized = extractMonthKey(monthKey)
   const monthDate = createMonthDate(normalized)
@@ -98,6 +103,7 @@ const accountAggregates = computed<AccountAggregate[]>(() => {
     // vue-router rejects empty route params, so transactions without an
     // account are grouped under the backend's 'unknown' fallback ID
     const accountId = txn.account || 'unknown'
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- '' also marks an uncategorized transaction
     const categoryId = txn.category_id || 'uncategorized'
     const monthKey = getMonthKey(txn.date)
 
@@ -123,7 +129,7 @@ const accountAggregates = computed<AccountAggregate[]>(() => {
     }
     cell.total += txn.amount || 0
     cell.detailLines.push(
-      `${formatTransactionDate(txn.date)}: ${formatAmount(txn.amount)} - ${txn.original_partner || txn.partner || ''}`
+      `${formatTransactionDate(txn.date)}: ${formatAmount(txn.amount)} - ${(txn.original_partner ?? txn.partner) || ''}`
     )
   }
 
@@ -140,6 +146,13 @@ const accountAggregates = computed<AccountAggregate[]>(() => {
 
 // Month/category cell total from the precomputed matrix, or null when the
 // cell has no transactions
+/**
+ *
+ * @param aggregate - Precomputed account aggregate holding the cell matrix
+ * @param categoryId - The category id of the cell
+ * @param monthKey - The month key (YYYY-MM) of the cell
+ * @returns The cell's running total, or null when the cell has no transactions
+ */
 function getCellTotal(
   aggregate: AccountAggregate,
   categoryId: string,
@@ -149,6 +162,13 @@ function getCellTotal(
 }
 
 // Popover detail lines for a month/category cell as a single string
+/**
+ *
+ * @param aggregate - Precomputed account aggregate holding the cell matrix
+ * @param categoryId - The category id of the cell
+ * @param monthKey - The month key (YYYY-MM) of the cell
+ * @returns The popover detail lines joined with newlines, or an empty string when the cell has no transactions
+ */
 function getCellDetailsString(
   aggregate: AccountAggregate,
   categoryId: string,
@@ -189,6 +209,11 @@ const loadHighlights = async () => {
 }
 
 // Build column definitions for an account's table
+/**
+ *
+ * @param aggregate - Precomputed account aggregate to build columns for
+ * @returns Column definitions for the account's table
+ */
 function buildTableColumnsFor(aggregate: AccountAggregate): Column[] {
   const accountId = aggregate.id
 
@@ -268,6 +293,11 @@ function buildTableColumnsFor(aggregate: AccountAggregate): Column[] {
 }
 
 // Build table data for an account
+/**
+ *
+ * @param aggregate - Precomputed account aggregate to build rows for
+ * @returns Table rows, one per category, with month totals and row ids
+ */
 function buildTableRowsFor(aggregate: AccountAggregate): Record<string, unknown>[] {
   const data: Record<string, unknown>[] = []
 
@@ -308,6 +338,11 @@ const accountTables = computed<AccountTable[]>(() => accountAggregates.value.map
 })))
 
 // Helper to format transaction date for display (handle timestamp or ISO string)
+/**
+ *
+ * @param dateValue - Transaction date as a numeric timestamp string or an already formatted string
+ * @returns The locale date string for timestamps, or the input as-is otherwise
+ */
 function formatTransactionDate(dateValue: string | undefined): string {
   if (!dateValue || typeof dateValue !== 'string') {
     return ''
@@ -326,12 +361,21 @@ function formatTransactionDate(dateValue: string | undefined): string {
   return dateValue
 }
 
+/**
+ *
+ * @param amount - The transaction amount to format
+ * @returns The amount with two decimal places, or an empty string when null or undefined
+ */
 function formatAmount(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return ''
   return amount.toFixed(2)
 }
 
 // Get highlights for an account's table from Pinia store
+/**
+ *
+ * @returns The statistical highlights for the account's table, keyed by cell id
+ */
 function getAccountHighlights(): Record<string, string[]> {
   return statisticalStore.highlights || {}
 }

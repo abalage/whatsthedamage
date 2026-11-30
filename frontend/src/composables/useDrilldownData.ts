@@ -70,10 +70,8 @@ export interface DrilldownResult<T> {
  * - Page titles and breadcrumbs
  *
  * Note: The deprecated buildEndpoint pattern has been removed. Use fetchData only.
- *
  * @param config - Page configuration
  * @returns Drilldown result with data, state, and computed properties
- *
  * @example
  * ```typescript
  * // Basic usage with built-in title generation

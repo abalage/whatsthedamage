@@ -252,8 +252,10 @@ export interface TransactionUpdatePayload {
   category_id?: string | null;
   partner?: string;
   notice?: string;
-  /** Whether partner/category corrections become a merchant rule for
-   *  future uploads (default: true); notice corrections never do */
+  /**
+   * Whether partner/category corrections become a merchant rule for
+   *  future uploads (default: true); notice corrections never do
+   */
   apply_to_future?: boolean;
 }
 

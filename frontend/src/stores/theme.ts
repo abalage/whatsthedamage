@@ -44,6 +44,7 @@ export const useThemeStore = defineStore('theme', () => {
   /**
    * Set the current theme by ID
    * Persists to localStorage and applies the theme
+   * @param themeId - Id of the theme to activate
    */
   function setTheme(themeId: string): void {
     const theme = getThemeById(themeId);
@@ -56,6 +57,7 @@ export const useThemeStore = defineStore('theme', () => {
   /**
    * Apply a theme to the document by setting CSS variables
    * Only uses semantic CSS variables - NO legacy variables
+   * @param theme - Theme whose colors are applied
    */
   function applyTheme(theme: Theme): void {
     const root = document.documentElement;

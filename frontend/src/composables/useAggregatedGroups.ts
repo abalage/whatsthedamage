@@ -39,7 +39,6 @@ export interface GroupRowOptions {
  *
  * Each row carries the group total, its formatted display value, and the
  * _rowIds mapping that links the total column to its highlight row id.
- *
  * @param groups - Grouped transactions keyed by group id
  * @param options - Row construction options
  * @returns Table rows, one per group
@@ -122,7 +121,6 @@ export function averageAggregateRowConfig(
 /**
  * Syncs the highlights of a fetched aggregation response into the
  * statistical store and exposes the cell highlight map for the table
- *
  * @param data - Fetched aggregation response
  * @returns Cell highlight map keyed by row id
  */

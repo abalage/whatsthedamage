@@ -26,6 +26,7 @@ const stubFetch = (data: unknown, ok = true): void => {
 
 /**
  * Stub fetch with a sequence of page responses, one per request
+ * @param pages - Response payloads returned in order, one per fetch call
  */
 const stubFetchSequence = (pages: unknown[]): void => {
   const mock = vi.fn();
@@ -42,6 +43,10 @@ const stubFetchSequence = (pages: unknown[]): void => {
 
 /**
  * Build a transaction list page response with placeholder transactions
+ * @param count - Number of placeholder transactions on this page
+ * @param totalCount - Total transaction count reported by the API
+ * @param offset - Zero-based offset of the first transaction on this page
+ * @returns A transaction list page response object
  */
 const makePage = (count: number, totalCount: number, offset: number): unknown => ({
   transactions: Array.from({ length: count }, (_, i) => ({ id: offset + i + 1 })),

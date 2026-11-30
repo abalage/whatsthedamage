@@ -61,7 +61,7 @@ const popoverOptions = computed(() => {
   if (!props.popoverContent) return undefined
   return {
     content: props.popoverContent,
-    placement: props.popoverPlacement || 'top',
+    placement: props.popoverPlacement ?? 'top',
     customClass: props.popoverCustomClass,
     trigger: 'hover focus'
   }

@@ -28,9 +28,11 @@ interface Props {
   allowEmpty?: boolean
   /** Whether to offer the "apply to future transactions" toggle */
   applyToFuture?: boolean
-  /** Persists the new value (null clears the category); rejects on
+  /**
+   * Persists the new value (null clears the category); rejects on
    *  failure. The second argument is the toggle state, passed when
-   *  applyToFuture is enabled. */
+   *  applyToFuture is enabled.
+   */
   save: (value: string | null, applyToFuture?: boolean) => Promise<unknown>
 }
 
@@ -75,6 +77,9 @@ const currentValue = computed<string | null>(() =>
     : props.value
 )
 
+/**
+ *
+ */
 async function startEdit(): Promise<void> {
   if (saving.value) return
   if (isSelect.value) {
@@ -92,12 +97,18 @@ async function startEdit(): Promise<void> {
   }
 }
 
+/**
+ *
+ */
 function cancelEdit(): void {
   if (saving.value) return
   editing.value = false
   error.value = undefined
 }
 
+/**
+ *
+ */
 async function commit(): Promise<void> {
   if (saving.value) return
   let nextValue: string | null

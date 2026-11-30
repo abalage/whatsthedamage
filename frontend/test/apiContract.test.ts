@@ -39,7 +39,6 @@ const schemasByName = schemas as Record<string, BackendSchema>;
 /**
  * Assert that every frontend-declared field is provided by the
  * backend response schema.
- *
  * @param backendSchemaName - OpenAPI component schema name
  * @param frontendFields - All fields of the mirrored frontend type
  *     (the compiler rejects typos and unknown keys)

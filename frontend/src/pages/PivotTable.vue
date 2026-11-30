@@ -86,7 +86,7 @@ const selectedAccountId = computed({
 });
 const selectedCategories = computed(() => pivotStore.selectedCategoryIds);
 const availableCategories = computed(() => pivotStore.availableCategoryNames);
-const accounts = computed<Account[]>(() => resultsData.value?.accounts || []);
+const accounts = computed<Account[]>(() => resultsData.value?.accounts ?? []);
 
 // Chart data format for BarChart with stacked categories
 const chartData = computed(() => {
@@ -106,7 +106,7 @@ const chartData = computed(() => {
 const trendlineValue = computed(() => pivotData.value?.mean ?? 0);
 
 // Safe access to months for DataTable footer calculations
-const safeMonths = computed(() => pivotData.value?.months || []);
+const safeMonths = computed(() => pivotData.value?.months ?? []);
 
 // Use categories store to get proper display name with translation
 const getCategoryDisplayName = (categoryId: string): string => categoriesStore.getCategoryDisplayName(categoryId);

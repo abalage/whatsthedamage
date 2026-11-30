@@ -31,6 +31,9 @@ const isLoading = ref(false);
 
 /**
  * Handle password reset form submission.
+ * @param username - The user's username
+ * @param recoveryCode - The recovery code saved during registration
+ * @param newPassword - The new password to set
  */
 async function handleResetPassword(
   username: string,

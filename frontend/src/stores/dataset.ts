@@ -64,7 +64,6 @@ export const useDatasetStore = defineStore('dataset', () => {
    * Returns the cached entry when present; concurrent calls with the
    * same scope share one request. Rows and metadata are fetched in
    * parallel.
-   *
    * @param resultId - Result ID, or undefined for the user's full history
    * @returns Promise with the cached dataset entry
    */

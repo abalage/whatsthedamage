@@ -11,6 +11,8 @@ User persistence and authentication release. Processing results and transactions
 - **API Restructuring**: `POST /api/v2/process` renamed to `POST /api/v2/processing-results`; results endpoints moved under `/api/v2/processing-results` (9836ac7).
 - **Drilldown Endpoint Removal**: Removed the per-processing-result drilldown endpoints; replaced by `GET /api/v2/transactions/aggregate` with grouping by category, month, and account (c08fc1c).
 - **Optional result_id**: `result_id` is optional across transaction views; when omitted, all of the user's transactions are shown (12a520d).
+- **[web] Extra Removed**: The `[web]` optional-dependency extra is removed from `pyproject.toml`; Flask and all web dependencies (flask, flask-cors, Flask-Caching, gunicorn, werkzeug, SQLAlchemy, argon2-cffi, itsdangerous, alembic) are now base dependencies. A single `pip install .` installs both the CLI and the web stack; `pip install whatsthedamage[web]` no longer resolves.
+- **PyPI Publishing Retired**: The package is no longer published to PyPI; the Docker image (ghcr.io) and the source repository are the only distribution channels. CI still builds, tests, and Sigstore-signs the distributions into GitHub Releases, but no job uploads to PyPI; the existing PyPI project page is left stale.
 
 ### Added
 - **Public Landing Page**: New `/landing` page for unauthenticated visitors with the trust message (self-hosted, no telemetry, data never leaves your machine), a feature slideshow (message + screenshot slides, auto-advance with manual controls and `prefers-reduced-motion` support), an on-page language switcher, and Login/Register buttons; unauthenticated access to protected routes now redirects there with `?redirect=<fullPath>` preserved through the auth flow (#137).
@@ -43,6 +45,7 @@ User persistence and authentication release. Processing results and transactions
 - **Documentation**: Updated ARCHITECTURE.md and AGENTS.md to reflect user persistence, authentication, the repository layer, new endpoints, and the removal of DataTables/jQuery references (bd3eec2).
 - **Atomic Import**: CSV import is atomic via a unit-of-work pattern over the repositories, with performance improvements (2a4ccf8).
 - **Categories Page**: Performance improvements to the categories page UI (076ceda).
+- **Frontend Engines**: Relaxed `frontend/package.json` `engines` to `node >=24` and `npm >=10` to match the documented toolchain (previously `node ^26`, no npm entry).
 
 ### Fixed
 - **Drilldowns**: Restored drilldown functionalities against the new transaction store (c08fc1c).

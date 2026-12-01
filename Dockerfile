@@ -46,10 +46,10 @@ RUN mkdir /app && chown -R ${USER}:${USER} /app
 WORKDIR /app
 
 # Copy dependency files as root first
-COPY pyproject.toml requirements.txt requirements-web.txt ./
+COPY pyproject.toml requirements.txt ./
 
 # Install Python dependencies as root (system-wide)
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-web.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the application code
 COPY . .

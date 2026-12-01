@@ -43,8 +43,8 @@ $(VENV)/pyvenv.cfg:
 	$(PIP) install pip-tools || { echo "Failed to install pip-tools"; exit 1; }
 
 # Track when dependencies were last synced
-$(VENV)/.deps-synced: requirements.txt requirements-dev.txt requirements-web.txt $(VENV)/pyvenv.cfg pyproject.toml
-	$(PIP_SYNC) requirements.txt requirements-dev.txt requirements-web.txt || { echo "Failed to sync dependencies"; exit 1; }
+$(VENV)/.deps-synced: requirements.txt requirements-dev.txt $(VENV)/pyvenv.cfg pyproject.toml
+	$(PIP_SYNC) requirements.txt requirements-dev.txt || { echo "Failed to sync dependencies"; exit 1; }
 	$(PIP) install -e . || { echo "Failed to install package"; exit 1; }
 	touch $(VENV)/.deps-synced
 
@@ -111,22 +111,19 @@ image:
 # Compile all requirements files from pyproject.toml
 compile-deps: $(VENV)/pyvenv.cfg
 	$(PIP_COMPILE) --output-file=requirements.txt pyproject.toml
-	$(PIP_COMPILE) --output-file=requirements-dev.txt pyproject.toml --extra=dev
-	$(PIP_COMPILE) --output-file=requirements-web.txt pyproject.toml --extra=web
+	$(PIP_COMPILE) --constraint=requirements.txt --output-file=requirements-dev.txt pyproject.toml --extra=dev
 	rm -f $(VENV)/.deps-synced
 
 # Update all requirements (allow upgrades)
 update-deps: $(VENV)/pyvenv.cfg
 	$(PIP_COMPILE) --upgrade --output-file=requirements.txt pyproject.toml
-	$(PIP_COMPILE) --upgrade --output-file=requirements-dev.txt pyproject.toml --extra=dev
-	$(PIP_COMPILE) --upgrade --output-file=requirements-web.txt pyproject.toml --extra=web
+	$(PIP_COMPILE) --upgrade --constraint=requirements.txt --output-file=requirements-dev.txt pyproject.toml --extra=dev
 	rm -f $(VENV)/.deps-synced
 
 # Generate with hashes for security
 compile-deps-secure: $(VENV)/pyvenv.cfg
 	$(PIP_COMPILE) --generate-hashes --output-file=requirements.txt pyproject.toml
-	$(PIP_COMPILE) --generate-hashes --output-file=requirements-dev.txt pyproject.toml --extra=dev
-	$(PIP_COMPILE) --generate-hashes --output-file=requirements-web.txt pyproject.toml --extra=web
+	$(PIP_COMPILE) --generate-hashes --constraint=requirements.txt --output-file=requirements-dev.txt pyproject.toml --extra=dev
 	rm -f $(VENV)/.deps-synced
 
 # =============================================================================

@@ -5,16 +5,16 @@ Thank you for your interest in improving `whatsthedamage`! We welcome contributi
 ## How to Contribute
 
 1. **Fork the repository** and create your branch from `main`.
-2. **Install dependencies** using the provided Makefile:
+2. **Install dependencies** using the provided Makefile. Prerequisites: Python 3.11+, GNU make, and for the frontend Node.js 24+ with npm 10+.
    ```sh
    make dev
    ```
-3. **Run tests** before and after making changes:
+3. **Run tests** before and after making changes (`make lint` additionally runs the ruff and mypy strict quality gates):
    ```sh
    make test
    ```
-4. **Follow project conventions:** Use the established structure [ARCHITECTURE.md](ARCHITECTURE.md).
-5. **Document your changes** in code and update relevant docs [README.md](README.md).
+4. **Follow project conventions:** Use the established structure described in [ARCHITECTURE.md](ARCHITECTURE.md).
+5. **Document your changes** in code and update relevant docs such as [README.md](README.md).
 6. **Open a pull request** with a clear description and motivation for your changes.
 
 ## Reviewing & Merging

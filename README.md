@@ -180,7 +180,7 @@ text_cleaning:
     "vende glo": "Vendeglő"
 ```
 
-Note: Currently adding a new category also requires adding them to `AVAILABLE_CATEGORIES` in [config.py](src/whatsthedamage/config/config.py). #FIXME
+Note: Currently adding a new category also requires adding them to `AVAILABLE_CATEGORIES` in [config.py](src/whatsthedamage/config/config.py).
 
 ### Machine Learning categorization
 
@@ -206,7 +206,7 @@ A correction is either a **merchant rule** or a **per-transaction exception**, d
 | Category | Becomes a merchant rule, applied to future imports of the same merchant | Yes, uncheck "Apply to future" |
 | Notice | Always applies to this transaction only | Notices are per-transaction by nature |
 
-When you edit the merchant or category of a transaction, an **Apply to future** checkbox is shown (checked by default). Leave it checked to create or update the merchant rule; uncheck it to correct only this one transaction, for example when a single purchase from a known merchant belongs somewhere else. Rules are looked up by the original (CSV) partner name using a case-insensitive exact match, so a rule for `SPAR MARKET KFT` also matches `spar market kft`.
+When you edit the merchant or category of a transaction, an **Apply to future** checkbox is shown (checked by default). Leave it checked to create or update the merchant rule; uncheck it to correct only this one transaction, for example when a single purchase from a known merchant belongs somewhere else. Rules are looked up by the original (CSV) partner name using a case-insensitive exact match, so a rule for `FOOBAR MARKET KFT` also matches `foobar market kft`.
 
 Details worth knowing:
 
@@ -253,25 +253,9 @@ Note: Regexp values are not stored as raw strings, so watch out for possible bac
 1. Clone the project repository: `git clone https://github.com/abalage/whatsthedamage.git`
 2. Change directory containing the clone.
 3. Issue `make dev`
+4. Check [ARCHITECTURE.md](ARCHITECTURE.md) to get onboard.
 
 The repository comes with a Makefile using 'GNU make' to automatize recurring actions. Issue `make help` to see the usage.
-
-### Frontend Development
-
-The frontend is a standalone **Vue 3 Single Page Application (SPA)** with TypeScript. The frontend communicates with the backend exclusively through REST API endpoints, enabling independent development, deployment, and scaling.
-
-**Frontend Location**: `frontend/` (project root directory)
-
-**API Communication**:
-- All frontend-backend communication happens via **REST API v2** endpoints
-- Development: Vite proxies `/api` requests to `http://localhost:5000/api/v2`
-- Production: Frontend uses relative `/api/v2` paths or configurable base URL via `VITE_API_BASE_URL`
-- CORS-enabled for cross-origin requests
-
-**Build Process**:
-- Development: `npm run dev` (Vite dev server with HMR on port 3000)
-- Production: `npm run build:prod` (builds to `dist/` with `/api/v2` base URL)
-- For integrated deployment: Build output must be copied to `src/whatsthedamage/view/static/dist/`
 
 ### Localization
 

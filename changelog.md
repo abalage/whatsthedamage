@@ -47,6 +47,9 @@ User persistence and authentication release. Processing results and transactions
 - **Categories Page**: Performance improvements to the categories page UI (076ceda).
 - **Frontend Engines**: Relaxed `frontend/package.json` `engines` to `node >=24` and `npm >=10` to match the documented toolchain (previously `node ^26`, no npm entry).
 
+### Removed
+- **API Documentation Consolidation**: Retired `API.md` (repo root) and `docs/api-style-guide.md` — both had drifted from the live API (nonexistent `/api/v2/process` route, nonexistent `models/api_responses.py` module, superseded error formats and removed drilldown endpoints). The OpenAPI 3.0.3 specification at `GET /api/v2/openapi.json` (generated from `src/whatsthedamage/api/v2/schema.py`) is now the single point of truth for endpoints and schemas; `docs/api-first-architecture.md` (v4) is the human-facing architecture and conventions companion and absorbed the style guide's still-valid conventions. README and ARCHITECTURE.md pointers updated accordingly.
+
 ### Fixed
 - **Drilldowns**: Restored drilldown functionalities against the new transaction store (c08fc1c).
 - **Cell Highlights**: Restored the cell highlight feature (ebafbf0).

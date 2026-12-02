@@ -157,7 +157,7 @@ here, so they cannot drift.
 | --- | --- |
 | Backend stack & versions | `pyproject.toml`, `requirements*.txt` |
 | Frontend stack & versions | `frontend/package.json` |
-| API contract (endpoints, schemas) | `/api/v2/openapi.json`, `API.md`, `docs/api-style-guide.md` |
+| API contract (endpoints, schemas) | `/api/v2/openapi.json`, `docs/api-first-architecture.md` |
 | Frontend architecture & conventions | `docs/frontend-architecture.md` |
 | Patterns & principles | `docs/architecture-patterns.md` |
 | Database schema | `migrations/versions/`, `src/whatsthedamage/models/database/` |

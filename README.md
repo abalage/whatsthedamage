@@ -8,7 +8,7 @@ _The slang phrase "what's the damage?" is often used to ask about the cost or pr
 
 1. **Command-Line Interface (CLI)** - For local, interactive use, mostly for troubleshooting.
 2. **Web Interface (SPA)** - For users who prefer browser-based UI, this provides the most features.
-3. **REST API** - See [API.md](API.md) for complete endpoint documentation. OpenAPI 3.0.3 specification is available at `/api/v2/openapi.json`.
+3. **REST API** - The OpenAPI 3.0.3 specification at `/api/v2/openapi.json` is the complete endpoint reference; see [docs/api-first-architecture.md](docs/api-first-architecture.md) for the architecture and development conventions.
 
 ## Main Features
  - User accounts to persist your transactions bound to your user. Each user only sees their own data.
@@ -225,7 +225,7 @@ Details worth knowing:
 - Notice corrections never become rules. Writing "birthday gift" on one transaction will not stamp that notice on every future transaction of the merchant.
 - The pre-correction category and notice of each transaction are preserved (returned as `original_category_id` and `original_notice` by the API), so the original values remain available.
 - Re-importing a CSV never duplicates transactions and never overwrites your corrections: the deduplication key (`date + type + original partner + amount + currency + account`) is computed from the original row and is immutable.
-- Your rules can be listed, edited, and deleted via the REST API at `/api/v2/corrections`, see [API.md](API.md).
+- Your rules can be listed, edited, and deleted via the REST API at `/api/v2/corrections` (see the OpenAPI specification at `/api/v2/openapi.json`).
 
 ### Data retention and account deletion
 

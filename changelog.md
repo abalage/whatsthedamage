@@ -1,6 +1,42 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0-rc2] - 2026-12-03
+
+### Features
+
+- Category Month Transactions view also provides edit capability (#131)
+- Introduce personas, user stories (#134)
+- Allow logged-in users to regenerate their recovery code (#139) (#144)
+- *(frontend)* Public landing page for unauthenticated users (#137) (#145)
+- *(frontend)* Language switcher on auth pages (#140) (#146)
+- Two-phase registration gated by recovery-code confirmation (UX-A2) (#147)
+- *(frontend)* Drop all themes except the default Baltic Blue (#149) (#150)
+- GDPR compliance improvements (#130))
+- Architecture alignment (#154)
+
+### Bug Fixes
+
+- Add logging to catch-all exceptions, needs proper fix
+- Use absolute urls for gitlab issues
+- *(frontend)* Render auth pages without app chrome to eliminate vertical scrollbar (#135) (#141)
+- Reduce container-fluid padding from 20px to 5px (#142)
+- *(frontend)* Compact recovery-code screen on desktop viewports (#138) (#143)
+- Backend quality gates pass (#152)
+- Frontend quality gates (#153)
+
+### Miscellaneous Tasks
+
+- Refactor user support (#132)
+- Refactor frontend (#133)
+- Rename stories to epics to make it trivial
+- Update stories with github issues
+- Update issue links
+- *(packaging)* Merge web deps into base requirements and retire PyPI publishing (#155)
+- Improve agent harness (#151)
+- API docs consolidation (#157)
+- Update Readme accuracy (#156)
+
+## [1.0.0-rc1] - 2026-10-07
 
 User persistence and authentication release. Processing results and transactions are now stored per user in a relational database instead of the cache-only session flow.
 

@@ -4,11 +4,16 @@ This document explains the **API-first architecture** of What's the Damage: how 
 Vue SPA communicates with the Flask backend exclusively through REST API v2, and how
 the contract between them is owned and enforced.
 
-**Contract authority.** The OpenAPI 3.0 schema — served live at
-`GET /api/v2/openapi.json` and built in `src/whatsthedamage/api/v2/schema.py` — is the
-authoritative contract. This document explains the architecture around it; when the
-two disagree, OpenAPI wins. The one-directional contract fixture gate (`make
-api-contract`) is described under [Contract Enforcement](#contract-enforcement).
+**Contract authority.** The OpenAPI 3.0.3 schema — served live at
+`GET /api/v2/openapi.json` and built in `src/whatsthedamage/api/v2/schema.py` — is
+the **single point of truth** for the API: endpoints, parameters, request/response
+schemas, security schemes, and status codes. This document explains the
+architecture around it and holds the development conventions; when the two
+disagree, OpenAPI wins. There is no separate endpoint reference document: the
+former `API.md` (repo root) and `docs/api-style-guide.md` were retired because both
+had drifted from the live API, and their still-valid conventions were merged into
+this document. The one-directional contract fixture gate (`make api-contract`) is
+described under [Contract Enforcement](#contract-enforcement).
 
 ## Table of Contents
 
@@ -20,6 +25,7 @@ api-contract`) is described under [Contract Enforcement](#contract-enforcement).
 - [Error Handling](#error-handling)
 - [Contract Enforcement](#contract-enforcement)
 - [Response Envelope and Breaking Changes](#response-envelope-and-breaking-changes)
+- [Conventions](#conventions)
 - [Architecture Diagram](#architecture-diagram)
 - [Best Practices](#best-practices)
 
@@ -63,7 +69,9 @@ Global error handlers live in `api/error_handlers.py`.
 ## Backend: Sub-Blueprint Route Inventory
 
 All routes below are prefixed with `/api/v2`. `A` marks endpoints that require an
-authenticated session; `A+C` also requires a CSRF token.
+authenticated session; `A+C` also requires a CSRF token. This inventory is the
+human at-a-glance map; the authoritative parameter and response documentation for
+each route is the OpenAPI schema at `/api/v2/openapi.json`.
 
 **`reference_bp`** — public reference data (no session required):
 
@@ -121,7 +129,7 @@ authenticated session; `A+C` also requires a CSRF token.
 | `/reset-password` | POST | public, rate-limited |
 | `/csrf-token` | GET | public |
 | `/logout` | POST | A+C |
-| `/me` | GET | A+C |
+| `/me` | GET | A (safe method — CSRF not required) |
 | `/me` | PUT | A+C |
 | `/me/password` | PUT | A+C |
 | `/me/recovery-code` | POST | A+C |
@@ -171,24 +179,23 @@ cleanup_files in a finally block
 
 ### The data path (GET /transactions, GET /transactions/aggregate)
 
-Processed data is read back through two endpoints:
+Processed data is read back through two endpoints (full parameter and response
+schemas in the OpenAPI spec):
 
 - **`GET /api/v2/transactions`** — filterable, paginated list of persisted
-  transaction entities. Query parameters: `limit`, `offset`, `start_date`,
-  `end_date`, `category_id`, `account`, `partner`, `transaction_type`, `month`,
-  `min_amount`, `max_amount`, `result_id`, `sort_by` (date|amount|partner|account|
-  category), `sort_order` (asc|desc). Delegates to
+  transaction entities. Filters cover pagination (`limit`, `offset`), date and
+  month ranges, category, account, partner, transaction type, amount bounds, and
+  `result_id`, plus `sort_by`/`sort_order`. Delegates to
   `TransactionRepository.find_by_user_with_filters`. Response:
   `{transactions, total_count, limit, offset}`.
 - **`GET /api/v2/transactions/aggregate`** — grouped aggregation for the results
-  views and drilldown pages. Query parameters: `result_id`, `account`,
-  `category_id`, `month`, required `group_by` (category|month|account|
-  category_month), `algorithms` (default `iqr,pareto`), `direction`
-  (columns|rows). Uses `TransactionRepository` filters plus
-  `StatisticalAnalysisService.group_transactions` and
-  `compute_group_highlights`. Response:
-  `{result_id, account, category_id, month, group_by, groups, highlights,
-  total_count}`; highlights are keyed by the same `group_key` values as `groups`.
+  views and drilldown pages. Takes the repository filters plus a required
+  `group_by` (category|month|account|category_month), optional `algorithms`
+  (default `iqr,pareto`) and `direction` (columns|rows). Uses
+  `StatisticalAnalysisService.group_transactions` and `compute_group_highlights`.
+  Response: `{result_id, account, category_id, month, group_by, groups,
+  highlights, total_count}`; highlights are keyed by the same `group_key` values
+  as `groups`.
 
 All transaction and result queries are scoped to the authenticated user inside the
 repository layer (AD-3) — callers cannot bypass the scope by crafting arguments.
@@ -326,6 +333,60 @@ coordinated same-release backend and frontend change (AD-5). In this monorepo th
 SPA is the only consumer, so the realistic path is the coordinated same-release
 change: endpoint, OpenAPI schema, and frontend types move together in one release.
 
+## Conventions
+
+These conventions govern all new endpoints. They were consolidated from the
+retired `docs/api-style-guide.md`; the rule of thumb throughout is that the
+OpenAPI schema is the contract and this section is how you keep it honest.
+
+### Naming
+
+| Entity | Convention | Example |
+|--------|------------|---------|
+| Response model (Python) | Defined in `src/whatsthedamage/models/api/responses.py` (requests in `models/api/requests.py`) | `ProcessingResultCreatedResponse` |
+| TypeScript interface | Mirror the backend model name exactly, exported from `frontend/src/types/api.ts` | `ProcessingResultCreatedResponse` |
+| API path | kebab-case under `/api/v2` | `/processing-results`, `/recalculate-statistics` |
+| Frontend function | camelCase in `frontend/src/js/api/` | `fetchProcessingResults`, `recalculateStatistics` |
+| Response field | snake_case IDs, timestamps, flags; plural nouns for arrays, singular for objects | `result_id`, `ml_enabled`, `highlights`, `metadata` |
+
+### Validation
+
+- Backend: every request parameter, path variable, and file upload is validated
+  (MIME type, size, content); never trust client input. Endpoints return
+  validated shapes — no raw dicts assembled ad hoc in handlers when a Pydantic
+  model exists, and no generic `Any` types in models.
+- Frontend: every API function has a TypeScript return type annotation and a JSDoc
+  comment; no `any`/`unknown` for response types — responses are typed in
+  `types/api.ts` and mirror the backend models exactly.
+
+### Testing
+
+- Backend endpoint tests live in `tests/api/v2/` (one file per endpoint group);
+  contract-level assertions are covered by the fixture gate described under
+  [Contract Enforcement](#contract-enforcement) — `make api-contract` plus
+  `tests/api/v2/test_api_contract_fixture.py` and
+  `frontend/test/apiContract.test.ts` must stay green.
+- Frontend API tests live in `frontend/test/`; every error-code branch the
+  frontend acts on must be covered there (AD-5).
+
+### Checklist for a new endpoint
+
+- [ ] Route added under the correct sub-blueprint in `api/v2/endpoints/` (or
+      `api/v2/auth/`); path is kebab-case.
+- [ ] Endpoint validates, delegates to a service, formats — no business logic in
+      the route (AD-2); user-scoped queries stay inside the repository layer
+      (AD-3).
+- [ ] Response uses `ApiEnvelope<T>` from `models/api/responses.py`; new error
+      codes registered in `api/error_codes.py` and mirrored in
+      `frontend/src/js/api/errorCodes.ts`.
+- [ ] `api/v2/schema.py` updated — the OpenAPI spec is generated from it, and the
+      endpoint's documentation **is** that spec (there is no separate endpoint
+      reference document to update).
+- [ ] Fixture gate regenerated (`make api-contract`) and both gate tests green.
+- [ ] TypeScript types added to `frontend/src/types/api.ts`; API function with
+      return type and JSDoc added to `frontend/src/js/api/`; frontend error-code
+      branches tested.
+
 ## Architecture Diagram
 
 ```
@@ -371,6 +432,8 @@ change: endpoint, OpenAPI schema, and frontend types move together in one releas
    user id from the request.
 4. Update `api/v2/schema.py` when routes or shapes change — OpenAPI is generated
    from it, and the fixture gate depends on it.
+5. Write Google-style docstrings for every public function; do not use `Any` in
+   Pydantic models.
 
 ### For both
 
@@ -385,5 +448,6 @@ change: endpoint, OpenAPI schema, and frontend types move together in one releas
 
 | Version | Date | Changes |
 |---------|------|---------|
+| v4 | 2026-12 | Became the single human-facing API document: retired `API.md` and `docs/api-style-guide.md`, absorbed the style guide's live conventions into [Conventions](#conventions), and declared the OpenAPI 3.0.3 spec at `/api/v2/openapi.json` the single point of truth for endpoints and schemas |
 | v3 | 2026-11 | Rewritten to the current architecture: sub-blueprints, DB-persisted results, `/transactions` + `/transactions/aggregate` data path (replaces the removed cache-backed `/results` flow) |
 | v2 | 2025-01 | Initial API-first architecture with drilldown endpoints |
